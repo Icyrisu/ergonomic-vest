@@ -1,11 +1,10 @@
 const sessionModel = require('../models/sessionModel');
 const logger = require('../utils/logger');
-let mqttService = null; // Will be injected to avoid circular dependency
+let mqttService = null;
 
 let activeSession = null;
 let recordInterval = null;
 
-// Initialize MQTT Service injection
 const setMqttService = (service) => {
     mqttService = service;
 };
@@ -29,7 +28,7 @@ const recordData = async () => {
 
 const sessionService = {
     setMqttService,
-    
+
     getActiveSession() {
         return activeSession;
     },
@@ -46,15 +45,14 @@ const sessionService = {
 
         await sessionModel.createSession(sessionName, workerName, workerId, groupName || null, JSON.stringify(neutralPoses));
         activeSession = sessionName;
-        
+
         if (mqttService) {
             mqttService.setActiveSessionNeutralPoses(neutralPoses);
         }
-        
-        // Start 1-second recording loop
+
         recordInterval = setInterval(recordData, 1000);
         logger.info(`Session started: ${sessionName}`);
-        
+
         return sessionName;
     },
 
@@ -67,7 +65,7 @@ const sessionService = {
         recordInterval = null;
 
         await sessionModel.endSession(activeSession);
-        
+
         const endedSession = activeSession;
         activeSession = null;
         if (mqttService) {
@@ -83,7 +81,7 @@ const sessionService = {
             });
         }
         logger.info(`Session stopped: ${endedSession}`);
-        
+
         return endedSession;
     },
 

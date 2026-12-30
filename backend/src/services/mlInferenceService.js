@@ -6,7 +6,6 @@ const MODEL_PATH = path.join(__dirname, '..', 'ml', 'posture_model.json');
 
 let modelArtifact = null;
 
-// State sensor terkini dan sliding window (3 sampel terakhir) untuk fitur temporal
 const sensorState = {
     'UMJ/EV/S1': { current: -90.0, prev: -90.0, historyRel: [0.0] },
     'UMJ/EV/S2': { current: 0.0, prev: 0.0, historyRel: [0.0] },
@@ -36,12 +35,8 @@ function loadModel() {
     }
 }
 
-// Muat model saat modul diinisialisasi
 loadModel();
 
-/**
- * Mengevaluasi satu Decision Tree terhadap vektor fitur.
- */
 function predictSingleTree(tree, featureVector) {
     let nodeIdx = 0;
     const features = tree.feature;
@@ -49,7 +44,6 @@ function predictSingleTree(tree, featureVector) {
     const left = tree.children_left;
     const right = tree.children_right;
 
-    // Di scikit-learn, leaf node ditandai dengan children_left[nodeIdx] === -1
     while (left[nodeIdx] !== -1 && right[nodeIdx] !== -1) {
         const featIdx = features[nodeIdx];
         const threshold = thresholds[nodeIdx];
@@ -62,10 +56,6 @@ function predictSingleTree(tree, featureVector) {
     return tree.value[nodeIdx];
 }
 
-/**
- * Menjalankan inferensi Random Forest pada vektor fitur (18 fitur).
- * Mengembalikan { label, classIndex, probabilities }
- */
 function predictFromFeatureVector(featureVector) {
     if (!modelArtifact || !modelArtifact.trees || modelArtifact.trees.length === 0) {
         return null;
@@ -99,9 +89,6 @@ function predictFromFeatureVector(featureVector) {
     };
 }
 
-/**
- * Menyusun 18 fitur sesuai urutan FEATURE_NAMES di train_posture_model.py
- */
 function buildCurrentFeatureVector(wrenchStatus) {
     const s1 = sensorState['UMJ/EV/S1'].current;
     const s2 = sensorState['UMJ/EV/S2'].current;
@@ -150,11 +137,6 @@ function buildCurrentFeatureVector(wrenchStatus) {
     ];
 }
 
-/**
- * Memperbarui data sensor dan memprediksi status postur untuk sensor tersebut.
- * Menggabungkan prediksi model ML (Neutral Pose, Working Pose, Bad Pose)
- * dengan pengecekan deviasi sensor spesifik agar visualisasi per-tulang 3D akurat.
- */
 function updateSensorAndPredict(sensorTopic, sensorPitch, wrenchStatus, activeNeutralPoses, activeTolerance = 10) {
     if (sensorState[sensorTopic]) {
         const st = sensorState[sensorTopic];
@@ -169,16 +151,14 @@ function updateSensorAndPredict(sensorTopic, sensorPitch, wrenchStatus, activeNe
         }
     }
 
-    // Evaluasi di Mode ML murni berdasarkan distribusi dataset NETRAL (tanpa memakai parameter manual)
     const isArmSensor = (sensorTopic === 'UMJ/EV/S2' || sensorTopic === 'UMJ/EV/S3');
     const baseline = isArmSensor ? 0.0 : -90.0;
     const relativePitch = sensorPitch - baseline;
-    const mlNeutralLimit = isArmSensor ? 20.0 : 13.0; // Selaras dengan batas tegak pada CSV NETRAL_1 & NETRAL_2
+    const mlNeutralLimit = isArmSensor ? 20.0 : 13.0;
 
     const featureVector = buildCurrentFeatureVector(wrenchStatus);
     const mlRes = predictFromFeatureVector(featureVector);
 
-    // Jika sensor spesifik ini masih tegak (di dalam zona netral ML), tulangnya tetap hijau (Neutral Pose)
     if (Math.abs(relativePitch) <= mlNeutralLimit) {
         return {
             status: 'Neutral Pose',
@@ -188,8 +168,7 @@ function updateSensorAndPredict(sensorTopic, sensorPitch, wrenchStatus, activeNe
     }
 
     if (mlRes) {
-        // Jika sensor ini membungkuk tapi sensor utama di model ML masih memprediksi Neutral,
-        // tentukan antara Working Pose vs Bad Pose berdasarkan aturan ML (Wrench ON & tidak bungkuk ekstrem)
+
         let finalStatus = mlRes.label;
         const isWrenchOn = String(wrenchStatus).toUpperCase() === 'ON';
         const isExtremeSensorBend = (baseline === -90.0 && sensorPitch > -15.0) || Math.abs(relativePitch) > 75.0;
@@ -208,7 +187,6 @@ function updateSensorAndPredict(sensorTopic, sensorPitch, wrenchStatus, activeNe
         };
     }
 
-    // Fallback jika file model JSON belum tersedia
     const isWrenchOn = String(wrenchStatus).toUpperCase() === 'ON';
     const isExtremeSensorBend = (baseline === -90.0 && sensorPitch > -15.0) || Math.abs(relativePitch) > 75.0;
     const fallbackStatus = (isWrenchOn && !isExtremeSensorBend) ? 'Working Pose' : 'Bad Pose';
@@ -239,4 +217,3 @@ module.exports = {
     updateSensorAndPredict,
     getModelInfo
 };
-

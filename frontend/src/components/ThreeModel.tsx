@@ -14,12 +14,12 @@ export default function ThreeModel() {
   }, []);
 
   return (
-    <div 
-      ref={containerRef} 
-      id="three-container" 
+    <div
+      ref={containerRef}
+      id="three-container"
       className="w-full h-full min-h-[400px] bg-slate-50 relative rounded-xl overflow-hidden"
     >
-      {/* The canvas will be injected here by three-setup.js */}
+
     </div>
   );
 }

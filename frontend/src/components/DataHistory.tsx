@@ -53,7 +53,6 @@ export default function DataHistory() {
     fetchSessions().finally(() => setLoading(false));
   }, [fetchSessions]);
 
-  // Filter sessions by date
   const filteredSessions = useMemo(() => {
     if (!selectedDate) return sessions;
     return sessions.filter(s => {
@@ -62,7 +61,6 @@ export default function DataHistory() {
     });
   }, [sessions, selectedDate]);
 
-  // When date changes, auto-select first available session if current isn't in list
   useEffect(() => {
     if (filteredSessions.length > 0) {
       const currentExists = filteredSessions.find(s => s.session_name === selectedSession);
@@ -77,7 +75,7 @@ export default function DataHistory() {
 
   useEffect(() => {
     if (!selectedSession) return;
-    
+
     setLoading(true);
     fetchSessionData(selectedSession)
       .then((data: RawSessionData[] | null) => {
@@ -86,14 +84,14 @@ export default function DataHistory() {
           setLoading(false);
           return;
         }
-        // Format data for Recharts
+
         const formattedData: ChartPoint[] = data.map(row => {
           const timeObj = new Date(row.recorded_at);
           const timeStr = timeObj.toLocaleTimeString();
-          
+
           let s1Pitch = null, s2Pitch = null, s3Pitch = null, s4Pitch = null, s5Pitch = null, s6Pitch = null;
           let s1Status = 'Neutral Pose', s2Status = 'Neutral Pose', s3Status = 'Neutral Pose', s4Status = 'Neutral Pose', s5Status = 'Neutral Pose', s6Status = 'Neutral Pose';
-          
+
           if (row.sensors) {
              s1Pitch = row.sensors['UMJ/EV/S1']?.pitch ?? null;
              s1Status = row.sensors['UMJ/EV/S1']?.status ?? 'Neutral Pose';
@@ -108,7 +106,7 @@ export default function DataHistory() {
              s6Pitch = row.sensors['UMJ/EV/S6']?.pitch ?? null;
              s6Status = row.sensors['UMJ/EV/S6']?.status ?? 'Neutral Pose';
           }
-          
+
           return {
             time: timeStr,
             raw_time: timeObj.toISOString(),
@@ -132,7 +130,6 @@ export default function DataHistory() {
       });
   }, [selectedSession, fetchSessionData]);
 
-  // Calculate offline ranges for ReferenceArea
   const offlineRanges = useMemo(() => {
     const ranges: { start: string, end: string, durationStr: string }[] = [];
     let currentStart: string | null = null;
@@ -149,14 +146,14 @@ export default function DataHistory() {
         }
       } else {
         if (currentStart) {
-          // Found end of an offline block
+
           ranges.push({ start: currentStart, end: chartData[i - 1].time, durationStr: `${count}s` });
           currentStart = null;
           count = 0;
         }
       }
     }
-    // If it ends while offline
+
     if (currentStart && chartData.length > 0) {
       ranges.push({ start: currentStart, end: chartData[chartData.length - 1].time, durationStr: `${count}s` });
     }
@@ -183,15 +180,14 @@ export default function DataHistory() {
 
     chartData.forEach(point => {
       const row = point.raw_data;
-      
-      // Format timestamp to YYYY-MM-DD HH:MM:SS
+
       const d = new Date(point.raw_time);
       const ts = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
-      
+
       const status = point.status === 'ONLINE' ? 'ON' : 'OFF';
-      
+
       let rowCsv = `${ts},${status},`;
-      
+
       const sensors = row.sensors || {};
       sensorCols.forEach(col => {
         const sData = sensors[col.id];
@@ -201,7 +197,7 @@ export default function DataHistory() {
           rowCsv += `,`;
         }
       });
-      
+
       csvContent += rowCsv + "\n";
     });
 
@@ -219,7 +215,7 @@ export default function DataHistory() {
   const CustomDot = (props: any) => {
     const { cx, cy, payload, dataKey } = props;
     if (cx === undefined || cy === undefined) return null;
-    
+
     let status = 'Neutral Pose';
     if (dataKey === 's1_pitch') status = payload.s1_status;
     else if (dataKey === 's2_pitch') status = payload.s2_status;
@@ -227,11 +223,11 @@ export default function DataHistory() {
     else if (dataKey === 's4_pitch') status = payload.s4_status;
     else if (dataKey === 's5_pitch') status = payload.s5_status;
     else if (dataKey === 's6_pitch') status = payload.s6_status;
-    
-    let fill = '#22c55e'; // green (Neutral)
-    if (status === 'Bad Pose' || status === 'Danger') fill = '#ef4444'; // red (Bad)
-    else if (status === 'Working Pose' || status === 'Warning') fill = '#eab308'; // yellow (Working)
-    
+
+    let fill = '#22c55e';
+    if (status === 'Bad Pose' || status === 'Danger') fill = '#ef4444';
+    else if (status === 'Working Pose' || status === 'Warning') fill = '#eab308';
+
     return (
       <circle cx={cx} cy={cy} r={4} strokeWidth={0} fill={fill} />
     );
@@ -257,7 +253,7 @@ export default function DataHistory() {
         </div>
       );
     }
-    // Tooltip for offline ranges
+
     if (active && !payload?.length) {
        return (
         <div className="bg-white p-3 border border-slate-200 shadow-md rounded-xl">
@@ -279,29 +275,28 @@ export default function DataHistory() {
 
   return (
     <div className="h-full flex flex-col bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-200 min-h-0">
-      
-      {/* Header Section */}
+
       <div className="mb-6 shrink-0 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 mb-1">Session Data Report</h2>
           <p className="text-slate-500 text-sm">Analyze multi-sensor pitch and export raw sensor data.</p>
         </div>
-        
+
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Date Filter</label>
-            <input 
-              type="date" 
+            <input
+              type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer"
             />
           </div>
-          
+
           <div className="flex flex-col gap-1 flex-1 min-w-[200px]">
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Select Session</label>
-            <select 
-              value={selectedSession} 
+            <select
+              value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
               className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer"
               disabled={filteredSessions.length === 0}
@@ -315,7 +310,7 @@ export default function DataHistory() {
             </select>
           </div>
 
-          <button 
+          <button
             onClick={exportToCSV}
             disabled={chartData.length === 0}
             className="mt-1 sm:mt-5 px-5 py-2.5 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 text-white rounded-xl font-bold transition-all active:scale-95 shadow-md shadow-blue-500/20 text-sm flex items-center justify-center gap-2"
@@ -326,7 +321,6 @@ export default function DataHistory() {
         </div>
       </div>
 
-      {/* Chart Section */}
       <div className="flex-1 min-h-0 w-full relative bg-slate-50/50 rounded-xl border border-slate-100 p-2">
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 rounded-xl">
@@ -336,7 +330,7 @@ export default function DataHistory() {
             </div>
           </div>
         )}
-        
+
         {error && (
           <div className="absolute inset-0 z-10 flex items-center justify-center">
             <div className="text-red-500 font-medium bg-red-50 px-4 py-2 rounded-xl border border-red-100">{error}</div>
@@ -357,36 +351,35 @@ export default function DataHistory() {
             margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
           >
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-            <XAxis 
-              dataKey="time" 
-              tickMargin={10} 
-              interval="preserveStartEnd" 
+            <XAxis
+              dataKey="time"
+              tickMargin={10}
+              interval="preserveStartEnd"
               tick={{ fontSize: 11, fill: '#94a3b8' }}
               axisLine={{ stroke: '#cbd5e1' }}
               tickLine={{ stroke: '#cbd5e1' }}
             />
-            <YAxis 
-              tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 500 }} 
+            <YAxis
+              tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 500 }}
               domain={['auto', 'auto']}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip content={<CustomTooltip />} />
-            
-            {/* Render red reference areas for offline segments */}
+
             {offlineRanges.map((range, i) => (
-              <ReferenceArea 
-                key={i} 
-                x1={range.start} 
-                x2={range.end} 
-                fill="#ef4444" 
-                fillOpacity={0.05} 
+              <ReferenceArea
+                key={i}
+                x1={range.start}
+                x2={range.end}
+                fill="#ef4444"
+                fillOpacity={0.05}
               />
             ))}
-            
-            <Legend 
-              verticalAlign="top" 
-              height={36} 
+
+            <Legend
+              verticalAlign="top"
+              height={36}
               wrapperStyle={{ fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
               onClick={handleLegendClick}
               formatter={(value, entry: any) => {

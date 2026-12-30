@@ -38,7 +38,6 @@ export function useSocket() {
       setMqttStatus(data.connected ? 'ONLINE' : 'OFFLINE');
     });
 
-    // Also fetch initial MQTT status via REST API check
     fetch('/api/mqtt-status')
       .then(res => res.json())
       .then(data => {

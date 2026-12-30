@@ -10,7 +10,7 @@ let ioInstance = null;
 let client = null;
 
 let activeTolerance = 10;
-let useMLMode = true; // Default: gunakan Machine Learning (nonaktif parameter manual)
+let useMLMode = true;
 let activeNeutralPoses = {
     'UMJ/EV/S1': [0, 10],
     'UMJ/EV/S2': [-20, 20],
@@ -19,18 +19,16 @@ let activeNeutralPoses = {
     'UMJ/EV/S5': [-10, 10],
     'UMJ/EV/S6': [-10, 10],
 };
-// Konfigurasi manipulasi internal data sensor S5 & S6 (Web Level):
-// Karena sensor fisik S5 dan S6 belum siap dan program ESP32 tidak diubah,
-// data S5 disintesis dari S1 dan data S6 disintesis dari S4 dengan selisih beberapa derajat.
-const S5_SYNTH_OFFSET = parseFloat(process.env.S5_SYNTH_OFFSET ?? '-5.0'); // S5 (Mid Back) offset dari S1 (Neck)
-const S6_SYNTH_OFFSET = parseFloat(process.env.S6_SYNTH_OFFSET ?? '-5.0'); // S6 (Pelvis) offset dari S4 (Upper Back)
+
+const S5_SYNTH_OFFSET = parseFloat(process.env.S5_SYNTH_OFFSET ?? '-5.0');
+const S6_SYNTH_OFFSET = parseFloat(process.env.S6_SYNTH_OFFSET ?? '-5.0');
 
 const evaluateAndEmitSensor = (sensorTopic, sensorPitch) => {
     let status = 'Neutral Pose';
     let mlConfidence = null;
 
     if (useMLMode) {
-        // MODE 1: Machine Learning Aktif (Parameter Manual Nonaktif)
+
         const prediction = mlInferenceService.updateSensorAndPredict(
             sensorTopic,
             sensorPitch,
@@ -41,7 +39,7 @@ const evaluateAndEmitSensor = (sensorTopic, sensorPitch) => {
         status = prediction.status;
         mlConfidence = prediction.confidence;
     } else {
-        // MODE 2: Ambil Dataset / Threshold Manual (Tanpa ML)
+
         const bounds = activeNeutralPoses[sensorTopic];
         let baseline = -90;
         if (sensorTopic === 'UMJ/EV/S2' || sensorTopic === 'UMJ/EV/S3') {
@@ -103,7 +101,7 @@ const mqttService = {
             } else {
                 activeTolerance = 10;
             }
-            // Jika useML dikirim false (saat Parameter Manual diaktifkan untuk ambil dataset), matikan ML
+
             if (poses.useML !== undefined) {
                 useMLMode = Boolean(poses.useML);
             } else {
@@ -135,15 +133,15 @@ const mqttService = {
             if (ioInstance) {
                 ioInstance.emit('mqtt_status', { connected: true, broker: env.MQTT_BROKER });
             }
-            
+
             const topics = [
                 'UMJ/EV/#',
-                'UMJ/EV/WR', 'UMJ/EV/S1', 'UMJ/EV/S2', 
+                'UMJ/EV/WR', 'UMJ/EV/S1', 'UMJ/EV/S2',
                 'UMJ/EV/S3', 'UMJ/EV/S4', 'UMJ/EV/S5', 'UMJ/EV/S6',
                 'UMJ/EV/RESP'
             ];
             diagnosticStats.subscribedTopics = topics;
-            
+
             topics.forEach(t => {
                 client.subscribe(t, (err) => {
                     if (err) logger.error(`[MQTT] Failed to subscribe to ${t}:`, err.message);
@@ -159,10 +157,8 @@ const mqttService = {
             diagnosticStats.lastTopic = topic;
             diagnosticStats.lastPayload = rawStr;
 
-            // Log setiap pesan masuk agar langsung terlihat di `docker logs -f ev-backend`
             logger.info(`[MQTT RX] Topic: ${topic} | Payload: ${rawStr}`);
 
-            // Normalisasi topik ke UPPERCASE agar tahan beda huruf besar/kecil
             const normTopic = topic.toUpperCase();
 
             try {
@@ -170,7 +166,7 @@ const mqttService = {
                 try {
                     payload = JSON.parse(rawStr);
                 } catch (jsonErr) {
-                    // Jika payload dikirim sebagai angka mentah (contoh: "-89.82")
+
                     const rawNum = parseFloat(rawStr);
                     if (!isNaN(rawNum)) {
                         payload = { pitch: rawNum };
@@ -181,7 +177,7 @@ const mqttService = {
                     logger.warn(`[MQTT] Cannot parse message on ${topic}: "${rawStr}"`);
                     return;
                 }
-                
+
                 if (normTopic === 'UMJ/EV/RESP') {
                     logger.info(`[MQTT] Hardware response on UMJ/EV/RESP: ${rawStr}`);
                     if (ioInstance) {
@@ -197,8 +193,7 @@ const mqttService = {
                         if (ioInstance) {
                             ioInstance.emit('wrench_status', currentWrenchStatus === 'ON');
                         }
-                        // Evaluasi ulang seluruh sensor aktif agar status Working Pose / Bad Pose
-                        // langsung berubah seketika saat bor dinyalakan atau dimatikan
+
                         Object.keys(latestSensorData).forEach(sensorTopic => {
                             const lastPitch = latestSensorData[sensorTopic]?.pitch;
                             if (typeof lastPitch === 'number') {
@@ -208,23 +203,18 @@ const mqttService = {
                     }
                     return;
                 }
-                
-                // Ambil nilai sudut (bisa berformat .pitch, .p, .angle, atau .val)
-                const pitchRaw = payload.pitch !== undefined ? payload.pitch : 
-                                 (payload.p !== undefined ? payload.p : 
+
+                const pitchRaw = payload.pitch !== undefined ? payload.pitch :
+                                 (payload.p !== undefined ? payload.p :
                                  (payload.angle !== undefined ? payload.angle : payload.val));
 
                 if (pitchRaw !== undefined) {
                     const pitch = parseFloat(pitchRaw);
 
-                    // 1. Evaluasi & pancarkan data sensor fisik dari MQTT
-                    // (Abaikan payload fisik S5 & S6 dari broker agar tidak flicker/bertabrakan dengan manipulasi)
                     if (normTopic !== 'UMJ/EV/S5' && normTopic !== 'UMJ/EV/S6') {
                         evaluateAndEmitSensor(normTopic, pitch);
                     }
 
-                    // 2. Manipulasi internal data S5 & S6 di sisi web backend
-                    //    (ESP32 tidak perlu diubah, cukup kirim S1 dan S4 saja)
                     if (normTopic === 'UMJ/EV/S1') {
                         const s5Pitch = parseFloat((pitch + S5_SYNTH_OFFSET).toFixed(2));
                         evaluateAndEmitSensor('UMJ/EV/S5', s5Pitch);

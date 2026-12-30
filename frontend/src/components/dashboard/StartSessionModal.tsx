@@ -25,7 +25,7 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
     'UMJ/EV/S6': [-10, 10],
   };
 
-  const [enableManualPose, setEnableManualPose] = useState(false); // false = Gunakan ML, true = Ambil Dataset (Tanpa ML)
+  const [enableManualPose, setEnableManualPose] = useState(false);
   const [useDefault, setUseDefault] = useState(true);
   const [neutralPoses, setNeutralPoses] = useState(defaultPoses);
 
@@ -35,12 +35,12 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
     e.preventDefault();
     setFormError('');
     setIsSubmitting(true);
-    
+
     try {
       const payloadPoses: any = { ...(useDefault ? defaultPoses : neutralPoses) };
       payloadPoses.tolerance = tolerance;
       payloadPoses.useML = !enableManualPose;
-      
+
       await api.startSession({
         session_name: sessionName,
         name: workerName,
@@ -48,7 +48,7 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
         group: groupName,
         neutralPoses: payloadPoses
       });
-      
+
       setSessionName('');
       setWorkerName('');
       setWorkerId('');
@@ -68,7 +68,7 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
           <h2 className="text-xl font-bold text-slate-800">Start New Session</h2>
           <p className="text-sm text-slate-500 mt-1">Please fill in the session details below.</p>
         </div>
-        
+
         <div className="p-6">
           <form onSubmit={handleSubmit}>
             {formError && (
@@ -76,12 +76,12 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                 {formError}
               </div>
             )}
-            
+
             <div className="space-y-4 mb-6">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">SESSION NAME</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   required
                   value={sessionName}
                   onChange={(e) => setSessionName(e.target.value)}
@@ -91,8 +91,8 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">NAME</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   required
                   value={workerName}
                   onChange={(e) => setWorkerName(e.target.value)}
@@ -102,8 +102,8 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">ID</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   required
                   value={workerId}
                   onChange={(e) => setWorkerId(e.target.value)}
@@ -113,8 +113,8 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">GROUP <span className="text-slate-400 font-normal">(Optional)</span></label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="Group / Department"
@@ -181,20 +181,20 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                       <div key={sensor.id} className="flex flex-col">
                         <span className="text-xs font-semibold text-slate-500 mb-1">{sensor.label}</span>
                         <div className="flex items-center gap-2">
-                          <input 
-                            type="number" 
+                          <input
+                            type="number"
                             disabled={useDefault}
                             value={useDefault ? defaultPoses[sensor.id][0] : neutralPoses[sensor.id][0]}
                             onChange={(e) => setNeutralPoses({...neutralPoses, [sensor.id]: [Number(e.target.value), neutralPoses[sensor.id][1]]})}
-                            className="w-full px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-md disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
+                            className="w-full px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-md disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                           />
                           <span className="text-slate-400 font-bold">-</span>
-                          <input 
-                            type="number" 
+                          <input
+                            type="number"
                             disabled={useDefault}
                             value={useDefault ? defaultPoses[sensor.id][1] : neutralPoses[sensor.id][1]}
                             onChange={(e) => setNeutralPoses({...neutralPoses, [sensor.id]: [neutralPoses[sensor.id][0], Number(e.target.value)]})}
-                            className="w-full px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-md disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" 
+                            className="w-full px-2 py-1.5 text-sm bg-white border border-slate-200 rounded-md disabled:bg-slate-100 disabled:text-slate-400 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                           />
                         </div>
                       </div>
@@ -205,7 +205,7 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                     <label className="text-sm font-semibold text-slate-700 mb-1">
                       Tolerance Pose (Degrees)
                     </label>
-                    <input 
+                    <input
                       type="number"
                       value={tolerance}
                       onChange={(e) => setTolerance(parseFloat(e.target.value))}
@@ -217,17 +217,17 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                 </>
               )}
             </div>
-            
+
             <div className="flex gap-3 justify-end pt-2">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
                 className="px-5 py-2.5 font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button 
+              <button
                 type="submit"
                 disabled={isSubmitting}
                 className="px-6 py-2.5 font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-all shadow-md shadow-blue-500/20 active:scale-95 disabled:opacity-50"

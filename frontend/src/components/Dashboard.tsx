@@ -1,10 +1,10 @@
 import { useEffect, useState, useRef } from 'react';
 import { Socket } from 'socket.io-client';
-import { 
-  Activity, 
-  Clock, 
-  RotateCcw, 
-  Play, 
+import {
+  Activity,
+  Clock,
+  RotateCcw,
+  Play,
   Square,
   Wrench
 } from 'lucide-react';
@@ -25,7 +25,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   const [isStopModalOpen, setIsStopModalOpen] = useState<boolean>(false);
   const [isSessionActive, setIsSessionActive] = useState<boolean>(false);
 
-  // Ergonomic state
   const [overallStatus, setOverallStatus] = useState<'Neutral Pose' | 'Working Pose' | 'Bad Pose'>('Neutral Pose');
   const [isMLMode, setIsMLMode] = useState<boolean>(true);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
@@ -34,7 +33,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   const [showSensors, setShowSensors] = useState<boolean>(true);
   const [tareFeedback, setTareFeedback] = useState<string | null>(null);
 
-  // Sensor state for UI (Refs for high-frequency low-latency updates without React re-render churn)
   const lastSensorState = useRef<Record<string, { pitch: number; status: string }>>({
     A: { pitch: 0, status: 'Neutral Pose' },
     B: { pitch: 0, status: 'Neutral Pose' },
@@ -46,7 +44,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   const lastThrottleTime = useRef<number>(0);
   const [sensorValues] = useState<Record<string, { pitch: number; status: string }>>(lastSensorState.current);
 
-  // Stopwatch timer for active session
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (isSessionActive) {
@@ -74,7 +71,7 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
       'UMJ/EV/S3': 'C', // Left Arm
       'UMJ/EV/S4': 'D', // Upper Back
       'UMJ/EV/S5': 'E', // Mid Back
-      'UMJ/EV/S6': 'F'  // Pelvis
+      'UMJ/EV/S6': 'F'
     };
 
     const bonesMap: Record<string, string> = {
@@ -118,7 +115,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
 
       lastSensorState.current[sid] = { pitch: pitchVal, status: statusVal };
 
-      // 1. Instant Direct DOM Updates (Zero latency, bypasses React reconciliation queue)
       const uiLabel = document.getElementById(`val-${sid}`);
       const uiStatus = document.getElementById(`status-${sid}`);
       const uiCard = document.getElementById(`card-${sid}`);
@@ -146,7 +142,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         }`;
       }
 
-      // Live Telemetry RX Ticker for instant visual verification
       const rxTicker = document.getElementById('rx-debug-ticker');
       if (rxTicker) {
         rxTicker.innerText = `[RX] ${data.topic}: ${pitchVal.toFixed(1)}° (${new Date().toLocaleTimeString()})`;
@@ -173,7 +168,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         updateSpineBones();
       }
 
-      // 2. Throttled overall status calculation (only triggers component re-render when posture level actually changes)
       const now = performance.now();
       if (now - lastThrottleTime.current > 200) {
         lastThrottleTime.current = now;
@@ -231,7 +225,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     };
   }, [socket]);
 
-  // Camera preset handlers
   const handleCameraChange = (view: 'perspective' | 'front' | 'side') => {
     setActiveCameraView(view);
     if (window.setCameraView) {
@@ -239,7 +232,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     }
   };
 
-  // Toggle Character Mesh
   const handleToggleCharacter = () => {
     const next = !showCharacter;
     setShowCharacter(next);
@@ -248,7 +240,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     }
   };
 
-  // Toggle Sensor Nodes
   const handleToggleSensors = () => {
     const next = !showSensors;
     setShowSensors(next);
@@ -257,7 +248,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     }
   };
 
-  // Quick Tare Zero Handler
   const handleTare = () => {
     if (socket) {
       socket.emit('tare_request', { timestamp: new Date().toISOString() });
@@ -266,7 +256,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     setTimeout(() => setTareFeedback(null), 3000);
   };
 
-  // Sensor definitions in concise English
   const sensorsList = [
     { id: 'A', code: 'S1', label: 'Neck' },
     { id: 'B', code: 'S2', label: 'Right Arm' },
@@ -279,18 +268,14 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   return (
     <div className="flex flex-col gap-2.5 h-full min-h-0">
 
-      {/* ======================================================= */}
-      {/* 1. SLIM COMPACT STATUS TOOLBAR                           */}
-      {/* ======================================================= */}
       <div className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        
-        {/* Left: Overall Posture Status & Connectivity Indicators */}
+
         <div className="flex items-center flex-wrap gap-2.5">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Overall Posture:</span>
             <span className={`text-xs font-bold px-2.5 py-0.5 rounded border uppercase ${
-              overallStatus === 'Bad Pose' 
-                ? 'bg-red-50 text-red-700 border-red-200' 
+              overallStatus === 'Bad Pose'
+                ? 'bg-red-50 text-red-700 border-red-200'
                 : overallStatus === 'Working Pose'
                 ? 'bg-amber-50 text-amber-700 border-amber-200'
                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -311,7 +296,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
 
           <div className="h-3.5 w-[1px] bg-slate-200 hidden sm:block"></div>
 
-          {/* MQTT & Socket Status Badges */}
           <div className="flex items-center gap-2 text-xs">
             <div className="flex items-center gap-1" title="WebSocket connection to Node.js backend">
               <span className={`w-2 h-2 rounded-full ${isSocketConnected ? 'bg-emerald-500' : 'bg-red-500 animate-ping'}`} />
@@ -339,7 +323,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
           </div>
         </div>
 
-        {/* Right: Stopwatch + Tare Action */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-600 font-mono font-bold bg-slate-50 px-2 py-1 rounded border border-slate-200">
             <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -363,22 +346,16 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
 
       </div>
 
-      {/* ======================================================= */}
-      {/* 2. MAIN WORKSPACE (3D VIEWPORT & TELEMETRY PANEL)        */}
-      {/* ======================================================= */}
       <div className="flex flex-col lg:flex-row gap-2.5 flex-1 min-h-0">
 
-        {/* LEFT: 3D Biomechanics Viewport */}
         <div className="flex-1 min-h-[340px] lg:min-h-0 bg-white rounded-lg border border-slate-200 flex flex-col overflow-hidden">
-          
-          {/* Viewport Top Bar */}
+
           <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">3D Biomechanics Model</span>
             </div>
 
-            {/* Camera View Presets */}
             <div className="flex items-center gap-1">
               <button
                 onClick={() => handleCameraChange('side')}
@@ -413,11 +390,9 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
             </div>
           </div>
 
-          {/* 3D Canvas Box */}
           <div className="relative flex-1 min-h-[280px] w-full bg-slate-50">
             <ThreeModel />
 
-            {/* Floating Toggles (Bottom Left) */}
             <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 bg-white/95 px-2 py-1 rounded border border-slate-200 text-xs shadow-xs">
               <button
                 onClick={handleToggleCharacter}
@@ -440,10 +415,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
 
         </div>
 
-        {/* RIGHT: Controls & Telemetry Column */}
         <div className="w-full lg:w-80 xl:w-96 flex flex-col gap-2.5 shrink-0">
 
-          {/* Action CTA Button */}
           {!isSessionActive ? (
             <button
               onClick={() => setIsModalOpen(true)}
@@ -462,7 +435,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
             </button>
           )}
 
-          {/* Sensor Values Card */}
           <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-col gap-2">
             <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -493,8 +465,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
                       {s.code} ({s.label})
                     </span>
 
-                    <span 
-                      id={`val-${s.id}`} 
+                    <span
+                      id={`val-${s.id}`}
                       className="text-lg font-black text-slate-800 my-0.5"
                     >
                       {data.pitch !== undefined ? `${data.pitch.toFixed(1)}°` : '--°'}
@@ -518,7 +490,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
             </div>
           </div>
 
-          {/* Impact Wrench Telemetry Widget */}
           <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -547,17 +518,16 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
 
       </div>
 
-      {/* Modals */}
-      <StartSessionModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        onSuccess={() => setIsModalOpen(false)} 
+      <StartSessionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={() => setIsModalOpen(false)}
       />
-      
-      <StopSessionModal 
-        isOpen={isStopModalOpen} 
-        onClose={() => setIsStopModalOpen(false)} 
-        onSuccess={() => setIsStopModalOpen(false)} 
+
+      <StopSessionModal
+        isOpen={isStopModalOpen}
+        onClose={() => setIsStopModalOpen(false)}
+        onSuccess={() => setIsStopModalOpen(false)}
       />
 
     </div>

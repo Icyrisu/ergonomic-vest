@@ -4,7 +4,6 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://backend:3000'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
@@ -15,9 +14,9 @@ export default defineConfig({
         enabled: true,
       },
       workbox: {
-        // Cache semua asset statis (JS, CSS, gambar, font)
+
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-        // NetworkFirst untuk API — coba network dulu, fallback ke cache
+
         runtimeCaching: [
           {
             urlPattern: /^\/api\/.*/i,
@@ -27,14 +26,14 @@ export default defineConfig({
               networkTimeoutSeconds: 5,
               expiration: {
                 maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24, // 1 hari
+                maxAgeSeconds: 60 * 60 * 24,
               },
               cacheableResponse: {
                 statuses: [0, 200],
               },
             },
           },
-          // Cache Google Fonts agar bisa tampil offline
+
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -42,7 +41,7 @@ export default defineConfig({
               cacheName: 'google-fonts-cache',
               expiration: {
                 maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365, // 1 tahun
+                maxAgeSeconds: 60 * 60 * 24 * 365,
               },
               cacheableResponse: { statuses: [0, 200] },
             },
@@ -89,7 +88,7 @@ export default defineConfig({
   ],
 
   server: {
-    // Mengizinkan host dari Railway dan VPS domain agar tidak diblokir
+
     allowedHosts: ['ergonomicvest.icyris.my.id', 'ergonomic-vest-production.up.railway.app'],
     proxy: {
       '/api': {
@@ -114,7 +113,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Format fungsi — kompatibel dengan Rollup versi terbaru
+
         manualChunks(id) {
           if (id.includes('node_modules/three')) return 'three'
           if (id.includes('node_modules/socket.io')) return 'socketio'

@@ -5,17 +5,17 @@ const sessionController = {
     async startSession(req, res, next) {
         try {
             const { session_name, name, id, group, neutralPoses } = req.body;
-            
+
             if (!session_name || !name || !id) {
                 return res.status(400).json({ error: 'Missing required fields' });
             }
-            
+
             const startedSessionName = await sessionService.startSession(session_name, name, id, group, neutralPoses);
-            
+
             if (req.app.get('io')) {
                 req.app.get('io').emit('session_status', true);
             }
-            
+
             res.status(201).json({ message: 'Session started', session_name: startedSessionName });
         } catch (err) {
             if (err.message === 'A session is already active' || err.message === 'Session name already exists') {
@@ -28,11 +28,11 @@ const sessionController = {
     async stopSession(req, res, next) {
         try {
             const endedSessionName = await sessionService.stopSession();
-            
+
             if (req.app.get('io')) {
                 req.app.get('io').emit('session_status', false);
             }
-            
+
             res.status(200).json({ message: 'Session stopped', session_name: endedSessionName });
         } catch (err) {
             if (err.message === 'No active session') {

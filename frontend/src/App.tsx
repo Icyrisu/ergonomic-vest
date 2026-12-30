@@ -13,9 +13,9 @@ export default function App() {
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans text-slate-800">
-      <Sidebar 
-        isOpen={isSidebarOpen} 
-        isMobileOpen={isMobileMenuOpen} 
+      <Sidebar
+        isOpen={isSidebarOpen}
+        isMobileOpen={isMobileMenuOpen}
         toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         toggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         activeTab={activeTab}
@@ -23,12 +23,11 @@ export default function App() {
       />
 
       <main className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${isSidebarOpen ? 'md:ml-64' : 'md:ml-20'}`}>
-        
-        {/* Top Header - fixed height, compact on mobile */}
+
         <header className="h-14 md:h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 md:px-6 z-10 shadow-sm shrink-0">
-          {/* Left: hamburger + title */}
+
           <div className="flex items-center gap-2 md:gap-4 min-w-0">
-            <button 
+            <button
               className="md:hidden p-1.5 text-slate-500 hover:bg-slate-100 rounded-md shrink-0"
               onClick={() => setIsMobileMenuOpen(true)}
             >
@@ -39,32 +38,29 @@ export default function App() {
             </h1>
           </div>
 
-          {/* Right: logo */}
           <div className="flex items-center gap-2 md:gap-4 shrink-0">
             <img src="/assets/logo.png" alt="UMJ Logo" className="h-8 md:h-10 w-auto object-contain shrink-0" />
           </div>
         </header>
 
-        {/* Content Area: fully responsive with clean scroll when viewport height is constrained */}
         <div className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 md:p-4">
           {activeTab === 'dashboard' ? (
-            <Dashboard 
-              socket={socket} 
-              mqttStatus={mqttStatus} 
-              isSocketConnected={isSocketConnected} 
+            <Dashboard
+              socket={socket}
+              mqttStatus={mqttStatus}
+              isSocketConnected={isSocketConnected}
             />
           ) : (
             <DataHistory />
           )}
         </div>
 
-        {/* Footer - compact */}
         <footer className="h-10 md:h-12 bg-gradient-to-r from-blue-500 to-cyan-400 flex items-center justify-center shrink-0 px-4 shadow-[0_-2px_10px_rgba(0,0,0,0.1)] z-10">
           <p className="text-xs md:text-sm text-white text-center truncate font-medium tracking-wide">
             University of Muhammadiyah Jakarta &mdash; Ergonomic Vest Dashboard &copy; 2026
           </p>
         </footer>
-        
+
       </main>
     </div>
   );

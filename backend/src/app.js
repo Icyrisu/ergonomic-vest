@@ -9,7 +9,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Routes
 app.get('/', (req, res) => {
     res.status(200).send('Backend OK');
 });
@@ -31,7 +30,6 @@ app.get('/api/debug/mqtt', (req, res) => {
 
 app.use('/api/sessions', sessionRoutes);
 
-// Error Handling Middleware
 app.use(errorHandler);
 
 module.exports = app;

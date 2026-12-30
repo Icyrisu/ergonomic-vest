@@ -17,29 +17,26 @@ const io = new Server(server, {
     }
 });
 
-// Attach io to app so controllers can access it
 app.set('io', io);
 
-// Inject dependencies to avoid circular imports
 sessionService.setMqttService(mqttService);
 
 let globalThreshold = 25;
 
 const startServer = async () => {
     await connectDB();
-    
-    // Load initial threshold
+
     globalThreshold = await settingModel.getSetting('danger_limit', 25);
-    
+
     mqttService.init(io);
 
     io.on('connection', (socket) => {
         logger.info(`Frontend connected to Socket.io: ${socket.id}`);
-        
+
         socket.emit('session_status', sessionService.getActiveSession() !== null);
         socket.emit('threshold_sync', globalThreshold);
         socket.emit('wrench_status', mqttService.getWrenchStatus() === 'ON');
-        
+
         socket.on('request_session_status', () => {
             socket.emit('session_status', sessionService.getActiveSession() !== null);
             socket.emit('threshold_sync', globalThreshold);
@@ -53,7 +50,7 @@ const startServer = async () => {
                 socket.broadcast.emit('threshold_sync', globalThreshold);
             }
         });
-        
+
         socket.on('wrench_control', (data) => {
             if (data && data.value) {
                 mqttService.publishWrench(data.value);

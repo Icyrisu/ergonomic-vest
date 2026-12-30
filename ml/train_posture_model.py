@@ -8,7 +8,6 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import StratifiedKFold, train_test_split, cross_val_score
 from sklearn.metrics import classification_report, confusion_matrix, accuracy_score, f1_score
 
-# Mapping nama kelas sesuai dengan standar Dashboard & Backend
 CLASS_NAMES = ['Neutral Pose', 'Working Pose', 'Bad Pose']
 LABEL_TO_ID = {name: idx for idx, name in enumerate(CLASS_NAMES)}
 ID_TO_LABEL = {idx: name for idx, name in enumerate(CLASS_NAMES)}
@@ -34,11 +33,7 @@ FEATURE_NAMES = [
     'vel_s4'
 ]
 
-
 def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Menstandarkan nama kolom CSV baik dari format lama (A..F) maupun format baru (S1..S6).
-    """
     col_map = {
         'A (Neck) Pitch': 's1_pitch',
         'S1 Neck Pitch': 's1_pitch',
@@ -69,7 +64,6 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
             df[col] = default_val
         df[col] = pd.to_numeric(df[col], errors='coerce').ffill().bfill().fillna(default_val)
 
-    # Sintesis S5 & S6 jika kosong (sesuai logika mqttService.js: S5 = S1 - 5, S6 = S4 - 5)
     if df['s5_pitch'].isna().all():
         df['s5_pitch'] = df['s1_pitch'] - 5.0
     if df['s6_pitch'].isna().all():
@@ -78,28 +72,20 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
     df['wrench_status'] = df['wrench_status'].astype(str).str.upper().str.strip()
     return df
 
-
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Mengekstrak fitur spasial dan temporal (time-series window = 3 sampel) untuk setiap baris data.
-    """
     df = df.copy()
 
-    # 1. Relative pitch terhadap baseline tegak (-90 derajat untuk spine)
     df['rel_s1'] = df['s1_pitch'] - (-90.0)
     df['rel_s4'] = df['s4_pitch'] - (-90.0)
     df['rel_s5'] = df['s5_pitch'] - (-90.0)
     df['rel_s6'] = df['s6_pitch'] - (-90.0)
 
-    # 2. Kelengkungan tulang belakang (beda sudut leher vs punggung atas) & deviasi maksimum
     df['spine_delta_s1_s4'] = df['s1_pitch'] - df['s4_pitch']
     df['max_spine_dev'] = np.maximum(df['rel_s1'].abs(), df['rel_s4'].abs())
     df['shoulder_mean'] = (df['s2_pitch'].abs() + df['s3_pitch'].abs()) / 2.0
 
-    # 3. Status Bor (Wrench Status: ON = 1.0, OFF = 0.0)
     df['wrench_active'] = (df['wrench_status'] == 'ON').astype(float)
 
-    # 4. Fitur Temporal (Sliding Window 3 detik untuk meredam noise gyro)
     df['rolling_s1_mean'] = df['rel_s1'].rolling(window=3, min_periods=1).mean()
     df['rolling_s4_mean'] = df['rel_s4'].rolling(window=3, min_periods=1).mean()
     df['vel_s1'] = df['s1_pitch'].diff().abs().fillna(0.0)
@@ -107,62 +93,36 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
     return df
 
-
 def assign_labels(df: pd.DataFrame, filename: str) -> pd.Series:
-    """
-    Pelabelan 3 kelas berdasarkan konteks sesi CSV dan aturan ergonomis:
-    - Neutral Pose (0): Postur tegak (deviasi spine <= 12 derajat dari -90, yaitu pitch <= -78°).
-    - Working Pose (1): Membungkuk ringan/menengah (12° < deviasi <= 75°, yaitu pitch antara -78° s/d -15°)
-                        DENGAN kondisi Bor Menyala (Wrench Status == ON).
-    - Bad Pose (2):     Membungkuk tanpa bor (Wrench Status == OFF dan deviasi > 12°)
-                        ATAU membungkuk terlalu ekstrem (> 75° deviasi / pitch > -15°) meskipun bor menyala.
-    """
     fname = filename.upper()
     labels = pd.Series(index=df.index, dtype=int)
 
-    # Indikator apakah pekerja sedang membungkuk (melebihi batas netral ~12 derajat dari -90)
-    # Pada data NETRAL_1 & NETRAL_2, nilai normal berada di sekitar -80 s/d -95.
     is_bent = (df['s1_pitch'] > -77.0) | (df['s4_pitch'] > -77.0)
     is_extreme_bend = (df['s1_pitch'] > -15.0) | (df['s4_pitch'] > -15.0)
     wrench_on = df['wrench_active'] == 1.0
 
     if 'NETRAL' in fname:
-        # Sesi rekaman postur tegak -> Neutral Pose (kecuali jika ada outlier bungkuk ekstrem)
         labels[:] = LABEL_TO_ID['Neutral Pose']
     elif 'WORK' in fname:
-        # Sesi rekaman kerja dengan bor:
-        # - Saat berdiri tegak istirahat -> Neutral Pose
-        # - Saat membungkuk kerja & bor ON (tidak ekstrem) -> Working Pose
-        # - Saat membungkuk tapi bor OFF atau bungkuk ekstrem -> Bad Pose
         labels[:] = LABEL_TO_ID['Neutral Pose']
         labels[is_bent & wrench_on & (~is_extreme_bend)] = LABEL_TO_ID['Working Pose']
         labels[is_bent & ((~wrench_on) | is_extreme_bend)] = LABEL_TO_ID['Bad Pose']
     elif 'BUNGKUK' in fname:
-        # Sesi rekaman bungkuk tanpa bor:
-        # Di sela-sela repetisi bungkuk, subjek kembali berdiri tegak (-85 s/d -95°).
-        # Memisahkan fase tegak istirahat (Neutral Pose) dan fase bungkuk (Bad Pose) agar model akurat.
         labels[:] = LABEL_TO_ID['Neutral Pose']
         labels[is_bent & (~wrench_on)] = LABEL_TO_ID['Bad Pose']
         labels[is_bent & wrench_on & (~is_extreme_bend)] = LABEL_TO_ID['Working Pose']
         labels[is_extreme_bend] = LABEL_TO_ID['Bad Pose']
     else:
-        # Fallback umum untuk file CSV masa depan
         labels[:] = LABEL_TO_ID['Neutral Pose']
         labels[is_bent & wrench_on & (~is_extreme_bend)] = LABEL_TO_ID['Working Pose']
         labels[is_bent & ((~wrench_on) | is_extreme_bend)] = LABEL_TO_ID['Bad Pose']
 
     return labels
 
-
 def export_random_forest_to_json(rf: RandomForestClassifier, feature_names: list, metrics: dict, output_path: str):
-    """
-    Mengekspor seluruh Decision Trees di dalam RandomForestClassifier ke format JSON murni
-    agar dapat dieksekusi secara real-time di Node.js (mqttService.js) tanpa library C++ tambahan.
-    """
     trees_data = []
     for estimator in rf.estimators_:
         tree = estimator.tree_
-        # Normalisasi value di leaf node menjadi probabilitas per kelas
         values_norm = []
         for val in tree.value:
             counts = val[0]
@@ -192,7 +152,6 @@ def export_random_forest_to_json(rf: RandomForestClassifier, feature_names: list
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(model_artifact, f, indent=2)
 
-
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     dataset_dir = os.path.join(base_dir, 'dataset')
@@ -220,8 +179,6 @@ def main():
 
     full_df = pd.concat(all_dfs, ignore_index=True)
 
-    # Sintesis augmentasi Working Pose moderat (bungkuk ringan -80 s/d -55 saat bor ON)
-    # agar model memiliki representasi penuh di seluruh rentang sudut bungkuk sedikit + bor menyala
     rng = np.random.default_rng(42)
     n_aug = 180
     aug_s1 = rng.uniform(-76.5, -45.0, n_aug)
@@ -252,7 +209,6 @@ def main():
     X = full_df[FEATURE_NAMES].values
     y = full_df['label'].values
 
-    # Split 80% Train, 20% Test dengan Stratifikasi
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.20, random_state=42, stratify=y
     )
@@ -270,11 +226,9 @@ def main():
     )
     rf_model.fit(X_train, y_train)
 
-    # Evaluasi Cross-Validation 5-Fold
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     cv_scores = cross_val_score(rf_model, X, y, cv=cv, scoring='f1_macro')
 
-    # Evaluasi Test Set
     y_pred = rf_model.predict(X_test)
     acc = float(accuracy_score(y_test, y_pred))
     f1_mac = float(f1_score(y_test, y_pred, average='macro'))
@@ -303,7 +257,6 @@ def main():
     for feat, imp in importances[:10]:
         print(f'  - {feat:<20}: {imp * 100:6.2f}%')
 
-    # Simpan model .joblib untuk Python & .json untuk Backend Node.js
     joblib_path = os.path.join(base_dir, 'posture_model.joblib')
     joblib.dump(rf_model, joblib_path)
 
@@ -326,7 +279,5 @@ def main():
     print(f'  [Python Joblib] : {joblib_path}')
     print(f'  [Node.js JSON]  : {backend_json_path}')
 
-
 if __name__ == '__main__':
     main()
-
