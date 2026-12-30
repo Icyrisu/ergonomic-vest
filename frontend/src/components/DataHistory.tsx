@@ -10,8 +10,12 @@ import {
   Legend,
   ReferenceArea
 } from 'recharts';
-import { Download } from 'lucide-react';
+import { Download, RotateCw, AlertCircle } from 'lucide-react';
 import { useSessions } from '../hooks/useSessions';
+
+interface DataHistoryProps {
+  onNavigateDashboard?: () => void;
+}
 
 interface SensorData {
   pitch: number;
@@ -40,25 +44,45 @@ interface ChartPoint {
   raw_data: RawSessionData;
 }
 
-export default function DataHistory() {
-  const { sessions, fetchSessions, fetchSessionData } = useSessions();
+const toLocalDateKey = (isoDate: string) => {
+  const d = new Date(isoDate);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const SERIES_CONFIG = [
+  { key: 's1_pitch', label: 'S1 (Neck)', color: '#0F5C45' },
+  { key: 's2_pitch', label: 'S2 (Right Arm)', color: '#0E7490' },
+  { key: 's3_pitch', label: 'S3 (Left Arm)', color: '#6D28D9' },
+  { key: 's4_pitch', label: 'S4 (Upper Back)', color: '#1D4ED8' },
+  { key: 's5_pitch', label: 'S5 (Mid Back)', color: '#B45309' },
+  { key: 's6_pitch', label: 'S6 (Pelvis)', color: '#BE123C' },
+] as const;
+
+export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
+  const { sessions, error: sessionsError, fetchSessions, fetchSessionData } = useSessions();
   const [selectedSession, setSelectedSession] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [hiddenLines, setHiddenLines] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
+  const loadSessions = () => {
+    setLoading(true);
+    setDataError(null);
     fetchSessions().finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSessions();
   }, [fetchSessions]);
 
   const filteredSessions = useMemo(() => {
     if (!selectedDate) return sessions;
-    return sessions.filter(s => {
-      const sDate = new Date(s.created_at).toISOString().split('T')[0];
-      return sDate === selectedDate;
-    });
+    return sessions.filter(s => toLocalDateKey(s.created_at) === selectedDate);
   }, [sessions, selectedDate]);
 
   useEffect(() => {
@@ -77,10 +101,11 @@ export default function DataHistory() {
     if (!selectedSession) return;
 
     setLoading(true);
+    setDataError(null);
     fetchSessionData(selectedSession)
       .then((data: RawSessionData[] | null) => {
         if (!data) {
-          setError('Failed to fetch session data');
+          setDataError('Could not load telemetry rows for this session.');
           setLoading(false);
           return;
         }
@@ -93,18 +118,18 @@ export default function DataHistory() {
           let s1Status = 'Neutral Pose', s2Status = 'Neutral Pose', s3Status = 'Neutral Pose', s4Status = 'Neutral Pose', s5Status = 'Neutral Pose', s6Status = 'Neutral Pose';
 
           if (row.sensors) {
-             s1Pitch = row.sensors['UMJ/EV/S1']?.pitch ?? null;
-             s1Status = row.sensors['UMJ/EV/S1']?.status ?? 'Neutral Pose';
-             s2Pitch = row.sensors['UMJ/EV/S2']?.pitch ?? null;
-             s2Status = row.sensors['UMJ/EV/S2']?.status ?? 'Neutral Pose';
-             s3Pitch = row.sensors['UMJ/EV/S3']?.pitch ?? null;
-             s3Status = row.sensors['UMJ/EV/S3']?.status ?? 'Neutral Pose';
-             s4Pitch = row.sensors['UMJ/EV/S4']?.pitch ?? null;
-             s4Status = row.sensors['UMJ/EV/S4']?.status ?? 'Neutral Pose';
-             s5Pitch = row.sensors['UMJ/EV/S5']?.pitch ?? null;
-             s5Status = row.sensors['UMJ/EV/S5']?.status ?? 'Neutral Pose';
-             s6Pitch = row.sensors['UMJ/EV/S6']?.pitch ?? null;
-             s6Status = row.sensors['UMJ/EV/S6']?.status ?? 'Neutral Pose';
+            s1Pitch = row.sensors['UMJ/EV/S1']?.pitch ?? null;
+            s1Status = row.sensors['UMJ/EV/S1']?.status ?? 'Neutral Pose';
+            s2Pitch = row.sensors['UMJ/EV/S2']?.pitch ?? null;
+            s2Status = row.sensors['UMJ/EV/S2']?.status ?? 'Neutral Pose';
+            s3Pitch = row.sensors['UMJ/EV/S3']?.pitch ?? null;
+            s3Status = row.sensors['UMJ/EV/S3']?.status ?? 'Neutral Pose';
+            s4Pitch = row.sensors['UMJ/EV/S4']?.pitch ?? null;
+            s4Status = row.sensors['UMJ/EV/S4']?.status ?? 'Neutral Pose';
+            s5Pitch = row.sensors['UMJ/EV/S5']?.pitch ?? null;
+            s5Status = row.sensors['UMJ/EV/S5']?.status ?? 'Neutral Pose';
+            s6Pitch = row.sensors['UMJ/EV/S6']?.pitch ?? null;
+            s6Status = row.sensors['UMJ/EV/S6']?.status ?? 'Neutral Pose';
           }
 
           return {
@@ -123,15 +148,48 @@ export default function DataHistory() {
         setChartData(formattedData);
         setLoading(false);
       })
-      .catch(err => {
-        console.error(err);
-        setError('Failed to fetch session data');
+      .catch(() => {
+        setDataError('Could not load telemetry rows for this session.');
         setLoading(false);
       });
   }, [selectedSession, fetchSessionData]);
 
+  const activeSessionMeta = useMemo(
+    () => filteredSessions.find(s => s.session_name === selectedSession) || null,
+    [filteredSessions, selectedSession]
+  );
+
+  const sessionSummary = useMemo(() => {
+    if (chartData.length === 0) return null;
+    let bad = 0;
+    let working = 0;
+    let neutral = 0;
+
+    for (const pt of chartData) {
+      const statuses = [pt.s1_status, pt.s2_status, pt.s3_status, pt.s4_status, pt.s5_status, pt.s6_status];
+      if (statuses.includes('Bad Pose') || statuses.includes('Danger')) bad++;
+      else if (statuses.includes('Working Pose') || statuses.includes('Warning')) working++;
+      else neutral++;
+    }
+
+    const total = chartData.length;
+    const firstMs = new Date(chartData[0].raw_time).getTime();
+    const lastMs = new Date(chartData[total - 1].raw_time).getTime();
+    const durationSec = Math.max(0, Math.round((lastMs - firstMs) / 1000));
+    const mins = Math.floor(durationSec / 60);
+    const secs = durationSec % 60;
+
+    return {
+      total,
+      duration: `${mins}m ${String(secs).padStart(2, '0')}s`,
+      neutralPct: Math.round((neutral / total) * 100),
+      workingPct: Math.round((working / total) * 100),
+      badPct: Math.round((bad / total) * 100),
+    };
+  }, [chartData]);
+
   const offlineRanges = useMemo(() => {
-    const ranges: { start: string, end: string, durationStr: string }[] = [];
+    const ranges: { start: string; end: string; durationStr: string }[] = [];
     let currentStart: string | null = null;
     let count = 0;
 
@@ -144,13 +202,10 @@ export default function DataHistory() {
         } else {
           count++;
         }
-      } else {
-        if (currentStart) {
-
-          ranges.push({ start: currentStart, end: chartData[i - 1].time, durationStr: `${count}s` });
-          currentStart = null;
-          count = 0;
-        }
+      } else if (currentStart) {
+        ranges.push({ start: currentStart, end: chartData[i - 1].time, durationStr: `${count}s` });
+        currentStart = null;
+        count = 0;
       }
     }
 
@@ -172,20 +227,17 @@ export default function DataHistory() {
       { id: 'UMJ/EV/S6', label: 'F (Pelvis)' }
     ];
 
-    let csvContent = "Timestamp,Wrench Status,Curve Angle";
+    let csvContent = 'Timestamp,Wrench Status,Curve Angle';
     sensorCols.forEach(col => {
       csvContent += `,${col.label} Pitch`;
     });
-    csvContent += "\n";
+    csvContent += '\n';
 
     chartData.forEach(point => {
       const row = point.raw_data;
-
       const d = new Date(point.raw_time);
       const ts = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
-
       const status = point.status === 'ONLINE' ? 'ON' : 'OFF';
-
       let rowCsv = `${ts},${status},`;
 
       const sensors = row.sensors || {};
@@ -198,18 +250,19 @@ export default function DataHistory() {
         }
       });
 
-      csvContent += rowCsv + "\n";
+      csvContent += rowCsv + '\n';
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `${selectedSession}_Data.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `${selectedSession}_Data.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const CustomDot = (props: any) => {
@@ -224,43 +277,41 @@ export default function DataHistory() {
     else if (dataKey === 's5_pitch') status = payload.s5_status;
     else if (dataKey === 's6_pitch') status = payload.s6_status;
 
-    let fill = '#22c55e';
-    if (status === 'Bad Pose' || status === 'Danger') fill = '#ef4444';
-    else if (status === 'Working Pose' || status === 'Warning') fill = '#eab308';
+    let fill = '#059669';
+    if (status === 'Bad Pose' || status === 'Danger') fill = '#DC2626';
+    else if (status === 'Working Pose' || status === 'Warning') fill = '#D97706';
 
-    return (
-      <circle cx={cx} cy={cy} r={4} strokeWidth={0} fill={fill} />
-    );
+    return <circle cx={cx} cy={cy} r={3.5} strokeWidth={0} fill={fill} />;
   };
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       const dataPoint = payload[0].payload;
       return (
-        <div className="bg-white p-3 border border-slate-200 shadow-md rounded-xl">
-          <p className="text-sm font-bold text-slate-800 mb-1">{label}</p>
+        <div className="bg-surface p-3 border border-borderline shadow-md rounded-lg text-xs">
+          <p className="font-mono font-bold text-ink mb-1.5">{label}</p>
           {dataPoint.status === 'OFFLINE' && (
-            <p className="text-sm font-bold text-red-500 mb-2 border-b border-slate-100 pb-1">WRENCH OFF</p>
+            <p className="font-bold text-[#991B1B] mb-1.5 border-b border-borderline pb-1">WRENCH OFF</p>
           )}
-          <div className="flex flex-col gap-1 text-sm">
-             <p className="text-blue-900">S1 (Neck): <span className="font-bold">{dataPoint.s1_pitch ?? '-'}°</span> ({dataPoint.s1_status})</p>
-             <p className="text-cyan-700">S2 (Right Arm): <span className="font-bold">{dataPoint.s2_pitch ?? '-'}°</span> ({dataPoint.s2_status})</p>
-             <p className="text-purple-700">S3 (Left Arm): <span className="font-bold">{dataPoint.s3_pitch ?? '-'}°</span> ({dataPoint.s3_status})</p>
-             <p className="text-blue-700">S4 (Upper Back): <span className="font-bold">{dataPoint.s4_pitch ?? '-'}°</span> ({dataPoint.s4_status})</p>
-             <p className="text-blue-500">S5 (Waist): <span className="font-bold">{dataPoint.s5_pitch ?? '-'}°</span> ({dataPoint.s5_status})</p>
-             <p className="text-blue-400">S6 (Pelvis): <span className="font-bold">{dataPoint.s6_pitch ?? '-'}°</span> ({dataPoint.s6_status})</p>
+          <div className="flex flex-col gap-1">
+            <p style={{ color: '#0F5C45' }}>S1 (Neck): <span className="font-mono font-bold">{dataPoint.s1_pitch ?? '-'}°</span> ({dataPoint.s1_status})</p>
+            <p style={{ color: '#0E7490' }}>S2 (Right Arm): <span className="font-mono font-bold">{dataPoint.s2_pitch ?? '-'}°</span> ({dataPoint.s2_status})</p>
+            <p style={{ color: '#6D28D9' }}>S3 (Left Arm): <span className="font-mono font-bold">{dataPoint.s3_pitch ?? '-'}°</span> ({dataPoint.s3_status})</p>
+            <p style={{ color: '#1D4ED8' }}>S4 (Upper Back): <span className="font-mono font-bold">{dataPoint.s4_pitch ?? '-'}°</span> ({dataPoint.s4_status})</p>
+            <p style={{ color: '#B45309' }}>S5 (Mid Back): <span className="font-mono font-bold">{dataPoint.s5_pitch ?? '-'}°</span> ({dataPoint.s5_status})</p>
+            <p style={{ color: '#BE123C' }}>S6 (Pelvis): <span className="font-mono font-bold">{dataPoint.s6_pitch ?? '-'}°</span> ({dataPoint.s6_status})</p>
           </div>
         </div>
       );
     }
 
     if (active && !payload?.length) {
-       return (
-        <div className="bg-white p-3 border border-slate-200 shadow-md rounded-xl">
-          <p className="text-sm font-bold text-slate-800 mb-1">{label}</p>
-          <p className="text-sm font-bold text-red-500">WRENCH OFF</p>
+      return (
+        <div className="bg-surface p-3 border border-borderline shadow-md rounded-lg text-xs">
+          <p className="font-mono font-bold text-ink mb-1">{label}</p>
+          <p className="font-bold text-[#991B1B]">WRENCH OFF</p>
         </div>
-       );
+      );
     }
     return null;
   };
@@ -273,32 +324,47 @@ export default function DataHistory() {
     }));
   };
 
-  return (
-    <div className="h-full flex flex-col bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-200 min-h-0">
+  const activeError = sessionsError || dataError;
 
-      <div className="mb-6 shrink-0 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+  return (
+    <div className="h-full flex flex-col bg-surface p-4 md:p-5 rounded-xl border border-borderline min-h-0 gap-4">
+      <div className="shrink-0 flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-borderline pb-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-1">Session Data Report</h2>
-          <p className="text-slate-500 text-sm">Analyze multi-sensor pitch and export raw sensor data.</p>
+          <h2 className="text-lg md:text-xl font-bold text-ink">
+            {activeSessionMeta
+              ? `Pitch Timeline: ${activeSessionMeta.session_name}`
+              : 'Recorded Posture Sessions'}
+          </h2>
+          <p className="text-inkMuted text-xs sm:text-sm mt-0.5">
+            {activeSessionMeta
+              ? `Worker: ${activeSessionMeta.worker_name} · Click any sensor in the legend to toggle its trace.`
+              : 'Inspect multi-sensor pitch angles over time and export CSV datasets.'}
+          </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Date Filter</label>
+            <label htmlFor="history-date-filter" className="text-xs font-semibold text-inkMuted">
+              Date Filter
+            </label>
             <input
+              id="history-date-filter"
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer"
+              className="min-h-[44px] px-3 py-2 bg-canvas/60 border border-borderline rounded-lg text-sm font-medium text-ink focus:bg-surface focus:border-brand transition-colors"
             />
           </div>
 
-          <div className="flex flex-col gap-1 flex-1 min-w-[200px]">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Select Session</label>
+          <div className="flex flex-col gap-1 sm:min-w-[220px]">
+            <label htmlFor="history-session-select" className="text-xs font-semibold text-inkMuted">
+              Session
+            </label>
             <select
+              id="history-session-select"
               value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] px-3 py-2 bg-canvas/60 border border-borderline rounded-lg text-sm font-medium text-ink focus:bg-surface focus:border-brand transition-colors disabled:opacity-60"
               disabled={filteredSessions.length === 0}
             >
               {filteredSessions.map(s => (
@@ -306,41 +372,121 @@ export default function DataHistory() {
                   {s.session_name} ({s.worker_name})
                 </option>
               ))}
-              {filteredSessions.length === 0 && <option value="">No sessions found</option>}
+              {filteredSessions.length === 0 && <option value="">No sessions available</option>}
             </select>
           </div>
 
           <button
+            type="button"
             onClick={exportToCSV}
             disabled={chartData.length === 0}
-            className="mt-1 sm:mt-5 px-5 py-2.5 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 text-white rounded-xl font-bold transition-all active:scale-95 shadow-md shadow-blue-500/20 text-sm flex items-center justify-center gap-2"
+            className="min-h-[44px] px-4 bg-brand hover:bg-brandHover disabled:bg-[#CBD5E1] disabled:text-[#475569] text-white rounded-lg font-semibold transition-colors text-sm inline-flex items-center justify-center gap-2 shrink-0"
           >
-            <Download className="w-4 h-4" />
-            Download Data
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Download CSV</span>
           </button>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 w-full relative bg-slate-50/50 rounded-xl border border-slate-100 p-2">
+      {sessionSummary && !loading && !activeError && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 shrink-0">
+          <div className="bg-canvas/70 border border-borderline rounded-lg px-3 py-2">
+            <span className="text-xs text-inkMuted block">Recorded Samples</span>
+            <span className="text-base font-bold font-mono tabular-nums text-ink">{sessionSummary.total}</span>
+          </div>
+          <div className="bg-canvas/70 border border-borderline rounded-lg px-3 py-2">
+            <span className="text-xs text-inkMuted block">Session Duration</span>
+            <span className="text-base font-bold font-mono tabular-nums text-ink">{sessionSummary.duration}</span>
+          </div>
+          <div className="bg-[#ECFDF5] border border-[#6EE7B7] rounded-lg px-3 py-2">
+            <span className="text-xs text-[#065F46] font-medium block">Neutral Pose</span>
+            <span className="text-base font-bold font-mono tabular-nums text-[#065F46]">{sessionSummary.neutralPct}%</span>
+          </div>
+          <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg px-3 py-2">
+            <span className="text-xs text-[#92400E] font-medium block">Working Pose</span>
+            <span className="text-base font-bold font-mono tabular-nums text-[#92400E]">{sessionSummary.workingPct}%</span>
+          </div>
+          <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg px-3 py-2 col-span-2 md:col-span-1">
+            <span className="text-xs text-[#991B1B] font-medium block">Bad Pose</span>
+            <span className="text-base font-bold font-mono tabular-nums text-[#991B1B]">{sessionSummary.badPct}%</span>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-[300px] w-full relative bg-[#FAFBF9] rounded-xl border border-borderline p-2.5">
         {loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/80 rounded-xl">
-            <div className="text-blue-500 font-bold flex items-center gap-2">
-              <div className="w-5 h-5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-              Loading data...
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-surface/85 rounded-xl"
+          >
+            <div className="text-brand font-semibold text-sm flex items-center gap-2.5">
+              <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+              <span>Loading recorded session telemetry...</span>
             </div>
           </div>
         )}
 
-        {error && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center">
-            <div className="text-red-500 font-medium bg-red-50 px-4 py-2 rounded-xl border border-red-100">{error}</div>
+        {!loading && activeError && (
+          <div
+            role="alert"
+            className="absolute inset-0 z-10 flex items-center justify-center p-4"
+          >
+            <div className="bg-surface border border-[#FCA5A5] rounded-xl p-5 max-w-md text-center flex flex-col items-center gap-3">
+              <AlertCircle className="w-6 h-6 text-[#991B1B]" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-bold text-[#991B1B]">Unable to load session history</p>
+                <p className="text-xs text-inkMuted mt-1">{activeError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={loadSessions}
+                className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+              >
+                <RotateCw className="w-4 h-4" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {!loading && !error && chartData.length === 0 && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center">
-            <div className="text-slate-400 font-medium bg-white px-6 py-3 rounded-xl shadow-sm border border-slate-100">
-              No data recorded for this date or session.
+        {!loading && !activeError && chartData.length === 0 && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
+            <div className="bg-surface border border-borderline rounded-xl p-5 max-w-md text-center flex flex-col items-center gap-3">
+              <div>
+                <p className="text-sm font-bold text-ink">
+                  {selectedDate && sessions.length > 0
+                    ? `No sessions recorded on ${selectedDate}`
+                    : sessions.length === 0
+                    ? 'No recording sessions saved yet'
+                    : 'No telemetry samples in this session'}
+                </p>
+                <p className="text-xs text-inkMuted mt-1">
+                  {selectedDate && sessions.length > 0
+                    ? 'Clear the date filter to view sessions from other dates.'
+                    : sessions.length === 0
+                    ? 'Start a recording session from the Monitoring Dashboard to capture IMU pitch data.'
+                    : 'This session closed before any 1 Hz sensor snapshots were stored.'}
+                </p>
+              </div>
+
+              {selectedDate && sessions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate('')}
+                  className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold transition-colors"
+                >
+                  Clear Date Filter
+                </button>
+              ) : sessions.length === 0 && onNavigateDashboard ? (
+                <button
+                  type="button"
+                  onClick={onNavigateDashboard}
+                  className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold transition-colors"
+                >
+                  Open Monitoring Dashboard
+                </button>
+              ) : null}
             </div>
           </div>
         )}
@@ -348,22 +494,23 @@ export default function DataHistory() {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={chartData}
-            margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+            margin={{ top: 16, right: 24, left: 0, bottom: 16 }}
           >
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D9DDD7" />
             <XAxis
               dataKey="time"
               tickMargin={10}
               interval="preserveStartEnd"
-              tick={{ fontSize: 11, fill: '#94a3b8' }}
-              axisLine={{ stroke: '#cbd5e1' }}
-              tickLine={{ stroke: '#cbd5e1' }}
+              tick={{ fontSize: 11, fill: '#4A5452' }}
+              axisLine={{ stroke: '#C6CEC9' }}
+              tickLine={{ stroke: '#C6CEC9' }}
             />
             <YAxis
-              tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 500 }}
+              tick={{ fontSize: 11, fill: '#4A5452', fontWeight: 500 }}
               domain={['auto', 'auto']}
               axisLine={false}
               tickLine={false}
+              unit="°"
             />
             <Tooltip content={<CustomTooltip />} />
 
@@ -372,27 +519,40 @@ export default function DataHistory() {
                 key={i}
                 x1={range.start}
                 x2={range.end}
-                fill="#ef4444"
-                fillOpacity={0.05}
+                fill="#DC2626"
+                fillOpacity={0.06}
               />
             ))}
 
             <Legend
               verticalAlign="top"
               height={36}
-              wrapperStyle={{ fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
+              wrapperStyle={{ fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               onClick={handleLegendClick}
               formatter={(value, entry: any) => {
                 const isActive = !hiddenLines[entry.dataKey];
-                return <span style={{ color: isActive ? '#475569' : '#cbd5e1', transition: 'color 0.2s' }}>{value}</span>;
+                return (
+                  <span style={{ color: isActive ? '#141918' : '#64748B', textDecoration: isActive ? 'none' : 'line-through' }}>
+                    {value}
+                  </span>
+                );
               }}
             />
-            <Line type="monotone" name="S1 (Neck)" dataKey="s1_pitch" hide={hiddenLines['s1_pitch']} stroke="#1e3a8a" strokeWidth={2} dot={<CustomDot dataKey="s1_pitch" />} activeDot={<CustomDot dataKey="s1_pitch" />} connectNulls={true} />
-            <Line type="monotone" name="S2 (Right Arm)" dataKey="s2_pitch" hide={hiddenLines['s2_pitch']} stroke="#0891b2" strokeWidth={2} dot={<CustomDot dataKey="s2_pitch" />} activeDot={<CustomDot dataKey="s2_pitch" />} connectNulls={true} />
-            <Line type="monotone" name="S3 (Left Arm)" dataKey="s3_pitch" hide={hiddenLines['s3_pitch']} stroke="#7c3aed" strokeWidth={2} dot={<CustomDot dataKey="s3_pitch" />} activeDot={<CustomDot dataKey="s3_pitch" />} connectNulls={true} />
-            <Line type="monotone" name="S4 (Upper Back)" dataKey="s4_pitch" hide={hiddenLines['s4_pitch']} stroke="#1d4ed8" strokeWidth={2} dot={<CustomDot dataKey="s4_pitch" />} activeDot={<CustomDot dataKey="s4_pitch" />} connectNulls={true} />
-            <Line type="monotone" name="S5 (Waist)" dataKey="s5_pitch" hide={hiddenLines['s5_pitch']} stroke="#3b82f6" strokeWidth={2} dot={<CustomDot dataKey="s5_pitch" />} activeDot={<CustomDot dataKey="s5_pitch" />} connectNulls={true} />
-            <Line type="monotone" name="S6 (Pelvis)" dataKey="s6_pitch" hide={hiddenLines['s6_pitch']} stroke="#60a5fa" strokeWidth={2} dot={<CustomDot dataKey="s6_pitch" />} activeDot={<CustomDot dataKey="s6_pitch" />} connectNulls={true} />
+
+            {SERIES_CONFIG.map(series => (
+              <Line
+                key={series.key}
+                type="monotone"
+                name={series.label}
+                dataKey={series.key}
+                hide={hiddenLines[series.key]}
+                stroke={series.color}
+                strokeWidth={2}
+                dot={<CustomDot dataKey={series.key} />}
+                activeDot={<CustomDot dataKey={series.key} />}
+                connectNulls={true}
+              />
+            ))}
           </LineChart>
         </ResponsiveContainer>
       </div>

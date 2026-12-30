@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import { api } from '../../services/api';
 
 interface StopSessionModalProps {
@@ -9,45 +10,93 @@ interface StopSessionModalProps {
 
 export default function StopSessionModal({ isOpen, onClose, onSuccess }: StopSessionModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStopError(null);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen) return null;
 
   const handleStopSession = async () => {
     setIsSubmitting(true);
+    setStopError(null);
     try {
       await api.stopSession();
       onSuccess();
-    } catch (err) {
-      console.error('Failed to stop session', err);
+    } catch (err: any) {
+      setStopError(err?.message || 'Failed to stop the session. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-slate-100">
-        <div className="p-5 border-b border-slate-100 bg-red-50/50">
-          <h2 className="text-xl font-bold text-red-600">Stop Session?</h2>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stop-session-title"
+        className="bg-surface rounded-xl shadow-lg w-full max-w-sm overflow-hidden border border-borderline"
+      >
+        <div className="px-5 py-4 border-b border-borderline bg-[#FEE2E2]/50 flex items-center justify-between gap-2">
+          <h2 id="stop-session-title" className="text-lg font-bold text-[#991B1B]">
+            Stop Recording Session?
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close dialog"
+            className="min-h-[44px] min-w-[44px] -mr-2 inline-flex items-center justify-center rounded-lg text-inkMuted hover:text-ink hover:bg-surface transition-colors"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="p-6">
-          <p className="text-slate-600 mb-6 text-sm">
-            Are you sure you want to stop the current recording session? The recorded data will be saved.
+        <div className="p-5">
+          {stopError && (
+            <div
+              role="alert"
+              className="mb-4 p-3 bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] rounded-lg text-xs font-medium"
+            >
+              {stopError}
+            </div>
+          )}
+
+          <p className="text-inkMuted mb-5 text-sm leading-relaxed">
+            Stopping this session will finalize and save all recorded posture samples to the database.
           </p>
 
-          <div className="flex gap-3 justify-end">
+          <div className="flex items-center justify-end gap-2.5">
             <button
+              type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-5 py-2.5 font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors disabled:opacity-50"
+              className="min-h-[44px] px-4 font-semibold text-sm text-ink bg-canvas hover:bg-[#E8EBE6] border border-borderline rounded-lg transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleStopSession}
               disabled={isSubmitting}
-              className="px-6 py-2.5 font-bold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-all shadow-md shadow-red-500/20 active:scale-95 disabled:opacity-50"
+              className="min-h-[44px] px-5 font-semibold text-sm text-white bg-[#B91C1C] hover:bg-[#991B1B] rounded-lg transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Stopping...' : 'Stop Recording'}
             </button>

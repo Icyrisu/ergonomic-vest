@@ -10,7 +10,7 @@ export function initThreeModel(container: HTMLElement | null) {
         const H = container.clientHeight || 400;
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#ffffff');
+        scene.background = new THREE.Color('#FAFBF9');
 
         const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
         camera.position.set(3.5, 1.8, 3.5);
@@ -38,7 +38,7 @@ export function initThreeModel(container: HTMLElement | null) {
         const d2 = new THREE.DirectionalLight(0xffffff, 0.5);
         d2.position.set(-5, 5, -5); scene.add(d2);
 
-        scene.add(new THREE.GridHelper(30, 30, 0xbae6fd, 0xe0f2fe));
+        scene.add(new THREE.GridHelper(30, 30, 0xC6CEC9, 0xE5E9E6));
 
         const gMat = new THREE.MeshPhongMaterial({
             color: 0x7d94fc, shininess: 50, flatShading: true,
@@ -479,7 +479,7 @@ export function initThreeModel(container: HTMLElement | null) {
             }
         });
 
-        new ResizeObserver(() => {
+        const resizeObserver = new ResizeObserver(() => {
             const w = container.clientWidth;
             const h = container.clientHeight;
             if (w > 0 && h > 0) {
@@ -487,7 +487,8 @@ export function initThreeModel(container: HTMLElement | null) {
                 camera.updateProjectionMatrix();
                 renderer.setSize(w, h);
             }
-        }).observe(container);
+        });
+        resizeObserver.observe(container);
 
         let animationId;
         function animate() {
@@ -534,6 +535,7 @@ export function initThreeModel(container: HTMLElement | null) {
         animate();
 
         return () => {
+            resizeObserver.disconnect();
             cancelAnimationFrame(animationId);
             renderer.dispose();
             if (container.contains(renderer.domElement)) {

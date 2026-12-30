@@ -1,77 +1,161 @@
-import { Activity, History, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect } from 'react';
+import { Activity, History, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 
 interface SidebarProps {
   isOpen: boolean;
   isMobileOpen: boolean;
   toggleSidebar: () => void;
-  toggleMobileMenu: () => void;
+  closeMobileMenu: () => void;
   activeTab: string;
   setActiveTab: (tab: string) => void;
 }
 
-export default function Sidebar({ isOpen, isMobileOpen, toggleSidebar, toggleMobileMenu, activeTab, setActiveTab }: SidebarProps) {
+export default function Sidebar({
+  isOpen,
+  isMobileOpen,
+  toggleSidebar,
+  closeMobileMenu,
+  activeTab,
+  setActiveTab
+}: SidebarProps) {
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeMobileMenu();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileOpen, closeMobileMenu]);
+
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: Activity },
+    { id: 'history', label: 'Data History', icon: History },
+  ];
+
+  const handleSelectTab = (tabId: string) => {
+    setActiveTab(tabId);
+    if (isMobileOpen) {
+      closeMobileMenu();
+    }
+  };
+
   return (
     <>
-
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
-          onClick={toggleMobileMenu}
+          className="fixed inset-0 bg-ink/40 z-40 md:hidden"
+          onClick={closeMobileMenu}
+          aria-hidden="true"
         />
       )}
 
-      <aside className={`
-        fixed top-0 left-0 h-full bg-white border-r border-slate-200 z-50 flex flex-col transition-all duration-300
-        ${isOpen ? 'w-64' : 'w-20'}
-        ${isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-      `}>
-
-        <div className="flex items-center justify-center h-14 md:h-16 border-b border-slate-200 px-2 shrink-0">
-          {isOpen ? (
-            <span className="font-bold text-slate-800 text-base md:text-lg transition-opacity duration-300 text-center w-full block">
-              Ergonomic Vest
-            </span>
+      <aside
+        id="app-sidebar"
+        aria-label="Primary navigation"
+        className={`fixed top-0 left-0 h-full bg-surface border-r border-borderline z-50 flex flex-col transition-all duration-150 ${
+          isOpen ? 'w-60' : 'w-[72px]'
+        } ${isMobileOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-x-0'}`}
+      >
+        <div className="flex items-center justify-between h-14 md:h-16 border-b border-borderline px-3 shrink-0">
+          {isOpen || isMobileOpen ? (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-8 h-8 rounded-md bg-brand text-white font-mono font-bold text-xs flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                EV
+              </span>
+              <div className="min-w-0">
+                <span className="font-bold text-ink text-sm block truncate leading-tight">
+                  Ergonomic Vest
+                </span>
+                <span className="text-[11px] font-mono text-inkMuted block truncate leading-tight">
+                  UMJ Lab System
+                </span>
+              </div>
+            </div>
           ) : (
-            <span className="font-bold text-blue-600 text-base md:text-lg text-center w-full block">
+            <span
+              className="w-9 h-9 mx-auto rounded-md bg-brand text-white font-mono font-bold text-xs flex items-center justify-center"
+              aria-label="Ergonomic Vest"
+            >
               EV
             </span>
           )}
+
+          {isMobileOpen && (
+            <button
+              type="button"
+              onClick={closeMobileMenu}
+              aria-label="Close navigation menu"
+              className="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-inkMuted hover:text-ink hover:bg-canvas transition-colors"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 py-4 flex flex-col gap-2 px-3">
-          <button
-            onClick={() => { setActiveTab('dashboard'); if(isMobileOpen) toggleMobileMenu(); }}
-            title={!isOpen ? 'Dashboard' : undefined}
-            className={`w-full flex items-center ${isOpen ? 'justify-start px-3.5 gap-3' : 'justify-center px-0'} py-3 rounded-xl transition-all ${
-              activeTab === 'dashboard'
-                ? 'bg-blue-50 text-blue-600 font-semibold shadow-sm'
-                : 'text-slate-600 hover:bg-slate-50'
+        <nav className="flex-1 py-4 px-2.5 flex flex-col gap-1" aria-label="Main views">
+          <span
+            className={`px-2.5 pb-1.5 text-[11px] font-semibold text-inkMuted tracking-wide ${
+              isOpen || isMobileOpen ? 'block' : 'sr-only'
             }`}
           >
-            <Activity className="w-5 h-5 flex-shrink-0" />
-            {isOpen && <span className="truncate">Dashboard</span>}
-          </button>
+            Monitoring
+          </span>
 
-          <button
-            onClick={() => { setActiveTab('history'); if(isMobileOpen) toggleMobileMenu(); }}
-            title={!isOpen ? 'Data History' : undefined}
-            className={`w-full flex items-center ${isOpen ? 'justify-start px-3.5 gap-3' : 'justify-center px-0'} py-3 rounded-xl transition-all ${
-              activeTab === 'history'
-                ? 'bg-blue-50 text-blue-600 font-semibold shadow-sm'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <History className="w-5 h-5 flex-shrink-0" />
-            {isOpen && <span className="truncate">Data History</span>}
-          </button>
+          {navItems.map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            const showLabel = isOpen || isMobileOpen;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={!showLabel ? item.label : undefined}
+                title={!showLabel ? item.label : undefined}
+                className={`relative w-full min-h-[44px] flex items-center rounded-lg transition-colors text-sm ${
+                  showLabel ? 'justify-start px-3 gap-3' : 'justify-center px-0'
+                } ${
+                  isActive
+                    ? 'bg-brandSoft text-brand font-semibold'
+                    : 'text-inkMuted hover:text-ink hover:bg-canvas font-medium'
+                }`}
+              >
+                {isActive && (
+                  <span
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {showLabel && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="h-10 md:h-12 bg-blue-500 p-1.5 md:p-2 hidden md:flex items-center justify-center shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.1)] z-10">
+        <div className="border-t border-borderline p-2 hidden md:flex items-center justify-center shrink-0">
           <button
+            type="button"
             onClick={toggleSidebar}
-            className="w-full h-full bg-white hover:bg-slate-50 border border-transparent rounded-md text-blue-500 transition-colors flex items-center justify-center shadow-sm"
+            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Collapse navigation sidebar' : 'Expand navigation sidebar'}
+            className={`w-full min-h-[44px] inline-flex items-center rounded-lg text-inkMuted hover:text-ink hover:bg-canvas transition-colors text-xs font-medium ${
+              isOpen ? 'justify-between px-3' : 'justify-center px-0'
+            }`}
           >
-            {isOpen ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+            {isOpen && <span>Collapse</span>}
+            {isOpen ? (
+              <PanelLeftClose className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
           </button>
         </div>
       </aside>
