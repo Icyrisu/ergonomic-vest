@@ -17,7 +17,7 @@ export default function ThreeModel() {
     <div
       ref={containerRef}
       id="three-container"
-      className="w-full h-full min-h-[300px] bg-[#FAFBF9] relative overflow-hidden"
+      className="w-full h-full bg-canvas relative overflow-hidden"
     />
   );
 }

@@ -10,7 +10,7 @@ export function initThreeModel(container: HTMLElement | null) {
         const H = container.clientHeight || 400;
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#FAFBF9');
+        scene.background = new THREE.Color('#F6F7F8');
 
         const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 100);
         camera.position.set(3.5, 1.8, 3.5);
@@ -38,19 +38,19 @@ export function initThreeModel(container: HTMLElement | null) {
         const d2 = new THREE.DirectionalLight(0xffffff, 0.5);
         d2.position.set(-5, 5, -5); scene.add(d2);
 
-        scene.add(new THREE.GridHelper(30, 30, 0xC6CEC9, 0xE5E9E6));
+        scene.add(new THREE.GridHelper(24, 24, 0xCBD1D8, 0xE5E8EC));
 
         const gMat = new THREE.MeshPhongMaterial({
-            color: 0x7d94fc, shininess: 50, flatShading: true,
-            transparent: true, opacity: 0.65, emissive: 0x38bdf8, emissiveIntensity: 0.2
+            color: 0x64748B, shininess: 22, flatShading: false,
+            transparent: true, opacity: 0.84, emissive: 0x1E293B, emissiveIntensity: 0.06
         });
         const jMat = new THREE.MeshPhongMaterial({
-            color: 0x7d94fc, shininess: 50, flatShading: true,
-            transparent: true, opacity: 0.8, emissive: 0x7dd3fc, emissiveIntensity: 0.2
+            color: 0x475569, shininess: 28, flatShading: false,
+            transparent: true, opacity: 0.92, emissive: 0x0F172A, emissiveIntensity: 0.05
         });
 
-        function mkBall(r) { return new THREE.IcosahedronGeometry(r, 1); }
-        function mkCyl(r1, r2, h) { return new THREE.CylinderGeometry(r1, r2, h, 8); }
+        function mkBall(r) { return new THREE.IcosahedronGeometry(r, 2); }
+        function mkCyl(r1, r2, h) { return new THREE.CylinderGeometry(r1, r2, h, 16); }
 
         const bones: any = {};
 
@@ -58,8 +58,8 @@ export function initThreeModel(container: HTMLElement | null) {
         scene.add(bones.root);
 
         const getBoneMat = () => new THREE.MeshPhongMaterial({
-            color: 0x7d94fc, shininess: 50, flatShading: true,
-            transparent: true, opacity: 0.65, emissive: 0x38bdf8, emissiveIntensity: 0.2
+            color: 0x64748B, shininess: 22, flatShading: false,
+            transparent: true, opacity: 0.86, emissive: 0x1E293B, emissiveIntensity: 0.06
         });
 
         bones.pelvis = new THREE.Group();
@@ -232,17 +232,17 @@ export function initThreeModel(container: HTMLElement | null) {
             }
             if (mat) {
                 if (status === 'Bad Pose') {
-                    mat.color.setHex(0xef4444);
-                    mat.emissive.setHex(0xb91c1c);
+                    mat.color.setHex(0xDC2626);
+                    mat.emissive.setHex(0x991B1B);
                 } else if (status === 'Working Pose') {
-                    mat.color.setHex(0xeab308);
-                    mat.emissive.setHex(0xca8a04);
+                    mat.color.setHex(0xD97706);
+                    mat.emissive.setHex(0x92400E);
                 } else if (status === 'Neutral Pose') {
-                    mat.color.setHex(0x22c55e);
-                    mat.emissive.setHex(0x16a34a);
+                    mat.color.setHex(0x059669);
+                    mat.emissive.setHex(0x065F46);
                 } else {
-                    mat.color.setHex(0x7d94fc);
-                    mat.emissive.setHex(0x38bdf8);
+                    mat.color.setHex(0x64748B);
+                    mat.emissive.setHex(0x1E293B);
                 }
             }
         };
@@ -283,9 +283,9 @@ export function initThreeModel(container: HTMLElement | null) {
             const c = document.createElement('canvas');
             c.width = 64; c.height = 64;
             const ctx = c.getContext('2d')!;
-            ctx.fillStyle = '#1e3a5f';
+            ctx.fillStyle = '#111315';
             ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px Arial';
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText(id, 32, 34);
             const sp = new THREE.Sprite(new THREE.SpriteMaterial({

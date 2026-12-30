@@ -52,10 +52,10 @@ export default function StopSessionModal({ isOpen, onClose, onSuccess }: StopSes
         role="dialog"
         aria-modal="true"
         aria-labelledby="stop-session-title"
-        className="bg-surface rounded-xl shadow-lg w-full max-w-sm overflow-hidden border border-borderline"
+        className="bg-surface rounded-lg shadow-lg w-full max-w-sm overflow-hidden border border-[#D5D9DF]"
       >
-        <div className="px-5 py-4 border-b border-borderline bg-[#FEE2E2]/50 flex items-center justify-between gap-2">
-          <h2 id="stop-session-title" className="text-lg font-bold text-[#991B1B]">
+        <div className="px-5 py-3.5 border-b border-hairline bg-canvas flex items-center justify-between gap-2">
+          <h2 id="stop-session-title" className="text-base font-bold text-[#B91C1C]">
             Stop Recording Session?
           </h2>
           <button
@@ -63,9 +63,9 @@ export default function StopSessionModal({ isOpen, onClose, onSuccess }: StopSes
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close dialog"
-            className="min-h-[44px] min-w-[44px] -mr-2 inline-flex items-center justify-center rounded-lg text-inkMuted hover:text-ink hover:bg-surface transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-2 inline-flex items-center justify-center rounded-md text-inkMuted hover:text-ink hover:bg-surface transition-colors"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -73,22 +73,22 @@ export default function StopSessionModal({ isOpen, onClose, onSuccess }: StopSes
           {stopError && (
             <div
               role="alert"
-              className="mb-4 p-3 bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] rounded-lg text-xs font-medium"
+              className="mb-4 px-3 py-2.5 border-l-4 border-l-[#B91C1C] bg-canvas border border-hairline text-[#B91C1C] rounded text-xs font-medium"
             >
               {stopError}
             </div>
           )}
 
-          <p className="text-inkMuted mb-5 text-sm leading-relaxed">
-            Stopping this session will finalize and save all recorded posture samples to the database.
+          <p className="text-inkMuted mb-5 text-xs leading-relaxed">
+            Stopping this session finalizes and saves all recorded posture samples to the database.
           </p>
 
-          <div className="flex items-center justify-end gap-2.5">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="min-h-[44px] px-4 font-semibold text-sm text-ink bg-canvas hover:bg-[#E8EBE6] border border-borderline rounded-lg transition-colors disabled:opacity-50"
+              className="min-h-[44px] md:min-h-[38px] px-4 font-semibold text-xs text-ink bg-surface hover:bg-canvas border border-[#D5D9DF] rounded-md transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
@@ -96,7 +96,7 @@ export default function StopSessionModal({ isOpen, onClose, onSuccess }: StopSes
               type="button"
               onClick={handleStopSession}
               disabled={isSubmitting}
-              className="min-h-[44px] px-5 font-semibold text-sm text-white bg-[#B91C1C] hover:bg-[#991B1B] rounded-lg transition-colors disabled:opacity-50"
+              className="min-h-[44px] md:min-h-[38px] px-4 font-semibold text-xs text-white bg-[#B91C1C] hover:bg-[#991B1B] rounded-md transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Stopping...' : 'Stop Recording'}
             </button>

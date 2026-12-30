@@ -8,8 +8,8 @@
   }
 
   body {
-    background-color: #F4F5F2;
-    color: #141918;
+    background-color: #FFFFFF;
+    color: #111315;
     margin: 0;
     font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -42,7 +42,7 @@
   select:focus-visible,
   [tabindex]:focus-visible,
   [role='switch']:focus-visible {
-    outline: 2px solid #0F5C45;
+    outline: 2px solid #111315;
     outline-offset: 2px;
   }
 }

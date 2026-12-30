@@ -53,12 +53,12 @@ const toLocalDateKey = (isoDate: string) => {
 };
 
 const SERIES_CONFIG = [
-  { key: 's1_pitch', label: 'S1 (Neck)', color: '#0F5C45' },
-  { key: 's2_pitch', label: 'S2 (Right Arm)', color: '#0E7490' },
-  { key: 's3_pitch', label: 'S3 (Left Arm)', color: '#6D28D9' },
-  { key: 's4_pitch', label: 'S4 (Upper Back)', color: '#1D4ED8' },
-  { key: 's5_pitch', label: 'S5 (Mid Back)', color: '#B45309' },
-  { key: 's6_pitch', label: 'S6 (Pelvis)', color: '#BE123C' },
+  { key: 's1_pitch', label: 'S1 Neck', color: '#111315' },
+  { key: 's2_pitch', label: 'S2 Right Arm', color: '#0E7490' },
+  { key: 's3_pitch', label: 'S3 Left Arm', color: '#6D28D9' },
+  { key: 's4_pitch', label: 'S4 Upper Back', color: '#1D4ED8' },
+  { key: 's5_pitch', label: 'S5 Mid Back', color: '#B45309' },
+  { key: 's6_pitch', label: 'S6 Pelvis', color: '#B91C1C' },
 ] as const;
 
 export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
@@ -277,29 +277,29 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
     else if (dataKey === 's5_pitch') status = payload.s5_status;
     else if (dataKey === 's6_pitch') status = payload.s6_status;
 
-    let fill = '#059669';
-    if (status === 'Bad Pose' || status === 'Danger') fill = '#DC2626';
-    else if (status === 'Working Pose' || status === 'Warning') fill = '#D97706';
+    let fill = '#047857';
+    if (status === 'Bad Pose' || status === 'Danger') fill = '#B91C1C';
+    else if (status === 'Working Pose' || status === 'Warning') fill = '#B45309';
 
-    return <circle cx={cx} cy={cy} r={3.5} strokeWidth={0} fill={fill} />;
+    return <circle cx={cx} cy={cy} r={3} strokeWidth={0} fill={fill} />;
   };
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       const dataPoint = payload[0].payload;
       return (
-        <div className="bg-surface p-3 border border-borderline shadow-md rounded-lg text-xs">
-          <p className="font-mono font-bold text-ink mb-1.5">{label}</p>
+        <div className="bg-surface p-3 border border-[#D5D9DF] rounded-md text-xs">
+          <p className="font-mono font-semibold text-ink mb-1.5">{label}</p>
           {dataPoint.status === 'OFFLINE' && (
-            <p className="font-bold text-[#991B1B] mb-1.5 border-b border-borderline pb-1">WRENCH OFF</p>
+            <p className="font-semibold text-[#B91C1C] mb-1.5 border-b border-hairline pb-1">WRENCH OFF</p>
           )}
           <div className="flex flex-col gap-1">
-            <p style={{ color: '#0F5C45' }}>S1 (Neck): <span className="font-mono font-bold">{dataPoint.s1_pitch ?? '-'}°</span> ({dataPoint.s1_status})</p>
-            <p style={{ color: '#0E7490' }}>S2 (Right Arm): <span className="font-mono font-bold">{dataPoint.s2_pitch ?? '-'}°</span> ({dataPoint.s2_status})</p>
-            <p style={{ color: '#6D28D9' }}>S3 (Left Arm): <span className="font-mono font-bold">{dataPoint.s3_pitch ?? '-'}°</span> ({dataPoint.s3_status})</p>
-            <p style={{ color: '#1D4ED8' }}>S4 (Upper Back): <span className="font-mono font-bold">{dataPoint.s4_pitch ?? '-'}°</span> ({dataPoint.s4_status})</p>
-            <p style={{ color: '#B45309' }}>S5 (Mid Back): <span className="font-mono font-bold">{dataPoint.s5_pitch ?? '-'}°</span> ({dataPoint.s5_status})</p>
-            <p style={{ color: '#BE123C' }}>S6 (Pelvis): <span className="font-mono font-bold">{dataPoint.s6_pitch ?? '-'}°</span> ({dataPoint.s6_status})</p>
+            <p style={{ color: '#111315' }}>S1 Neck: <span className="font-mono font-semibold">{dataPoint.s1_pitch ?? '-'}°</span> ({dataPoint.s1_status})</p>
+            <p style={{ color: '#0E7490' }}>S2 Right Arm: <span className="font-mono font-semibold">{dataPoint.s2_pitch ?? '-'}°</span> ({dataPoint.s2_status})</p>
+            <p style={{ color: '#6D28D9' }}>S3 Left Arm: <span className="font-mono font-semibold">{dataPoint.s3_pitch ?? '-'}°</span> ({dataPoint.s3_status})</p>
+            <p style={{ color: '#1D4ED8' }}>S4 Upper Back: <span className="font-mono font-semibold">{dataPoint.s4_pitch ?? '-'}°</span> ({dataPoint.s4_status})</p>
+            <p style={{ color: '#B45309' }}>S5 Mid Back: <span className="font-mono font-semibold">{dataPoint.s5_pitch ?? '-'}°</span> ({dataPoint.s5_status})</p>
+            <p style={{ color: '#B91C1C' }}>S6 Pelvis: <span className="font-mono font-semibold">{dataPoint.s6_pitch ?? '-'}°</span> ({dataPoint.s6_status})</p>
           </div>
         </div>
       );
@@ -307,9 +307,9 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
 
     if (active && !payload?.length) {
       return (
-        <div className="bg-surface p-3 border border-borderline shadow-md rounded-lg text-xs">
-          <p className="font-mono font-bold text-ink mb-1">{label}</p>
-          <p className="font-bold text-[#991B1B]">WRENCH OFF</p>
+        <div className="bg-surface p-3 border border-[#D5D9DF] rounded-md text-xs">
+          <p className="font-mono font-semibold text-ink mb-1">{label}</p>
+          <p className="font-semibold text-[#B91C1C]">WRENCH OFF</p>
         </div>
       );
     }
@@ -327,44 +327,44 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
   const activeError = sessionsError || dataError;
 
   return (
-    <div className="h-full flex flex-col bg-surface p-4 md:p-5 rounded-xl border border-borderline min-h-0 gap-4">
-      <div className="shrink-0 flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-borderline pb-4">
+    <div className="flex-1 flex flex-col bg-surface min-h-0">
+      <div className="px-4 md:px-6 py-3 bg-canvas border-b border-hairline flex flex-col lg:flex-row lg:items-end justify-between gap-3 shrink-0">
         <div>
-          <h2 className="text-lg md:text-xl font-bold text-ink">
+          <h2 className="text-base font-bold text-ink tracking-tight">
             {activeSessionMeta
-              ? `Pitch Timeline: ${activeSessionMeta.session_name}`
-              : 'Recorded Posture Sessions'}
+              ? `${activeSessionMeta.session_name} · Pitch Timeline`
+              : 'Session Pitch Timeline'}
           </h2>
-          <p className="text-inkMuted text-xs sm:text-sm mt-0.5">
+          <p className="text-inkMuted text-xs mt-0.5">
             {activeSessionMeta
-              ? `Worker: ${activeSessionMeta.worker_name} · Click any sensor in the legend to toggle its trace.`
-              : 'Inspect multi-sensor pitch angles over time and export CSV datasets.'}
+              ? `Subject: ${activeSessionMeta.worker_name} · Click a sensor label in the legend to isolate channels.`
+              : 'Select a recorded session to inspect multi-sensor pitch curves and export CSV.'}
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
           <div className="flex flex-col gap-1">
-            <label htmlFor="history-date-filter" className="text-xs font-semibold text-inkMuted">
-              Date Filter
+            <label htmlFor="history-date-filter" className="text-[11px] font-semibold text-inkMuted">
+              Date
             </label>
             <input
               id="history-date-filter"
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="min-h-[44px] px-3 py-2 bg-canvas/60 border border-borderline rounded-lg text-sm font-medium text-ink focus:bg-surface focus:border-brand transition-colors"
+              className="min-h-[44px] md:min-h-[36px] px-2.5 bg-surface border border-[#D5D9DF] rounded-md text-xs font-mono text-ink focus:border-ink"
             />
           </div>
 
-          <div className="flex flex-col gap-1 sm:min-w-[220px]">
-            <label htmlFor="history-session-select" className="text-xs font-semibold text-inkMuted">
+          <div className="flex flex-col gap-1 sm:min-w-[230px]">
+            <label htmlFor="history-session-select" className="text-[11px] font-semibold text-inkMuted">
               Session
             </label>
             <select
               id="history-session-select"
               value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 bg-canvas/60 border border-borderline rounded-lg text-sm font-medium text-ink focus:bg-surface focus:border-brand transition-colors disabled:opacity-60"
+              className="w-full min-h-[44px] md:min-h-[36px] px-2.5 bg-surface border border-[#D5D9DF] rounded-md text-xs font-medium text-ink focus:border-ink disabled:bg-canvas disabled:text-inkMuted"
               disabled={filteredSessions.length === 0}
             >
               {filteredSessions.map(s => (
@@ -380,70 +380,67 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
             type="button"
             onClick={exportToCSV}
             disabled={chartData.length === 0}
-            className="min-h-[44px] px-4 bg-brand hover:bg-brandHover disabled:bg-[#CBD5E1] disabled:text-[#475569] text-white rounded-lg font-semibold transition-colors text-sm inline-flex items-center justify-center gap-2 shrink-0"
+            className="min-h-[44px] md:min-h-[36px] px-4 bg-ink hover:bg-[#262A30] disabled:bg-[#E2E5E9] disabled:text-inkMuted text-white rounded-md font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
           >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Download CSV</span>
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Export CSV</span>
           </button>
         </div>
       </div>
 
       {sessionSummary && !loading && !activeError && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 shrink-0">
-          <div className="bg-canvas/70 border border-borderline rounded-lg px-3 py-2">
-            <span className="text-xs text-inkMuted block">Recorded Samples</span>
-            <span className="text-base font-bold font-mono tabular-nums text-ink">{sessionSummary.total}</span>
+        <div className="grid grid-cols-2 sm:grid-cols-5 border-b border-hairline bg-surface shrink-0 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+          <div className="px-4 py-2.5">
+            <span className="text-[11px] text-inkMuted block">Samples</span>
+            <span className="text-sm font-mono tabular-nums font-semibold text-ink">{sessionSummary.total}</span>
           </div>
-          <div className="bg-canvas/70 border border-borderline rounded-lg px-3 py-2">
-            <span className="text-xs text-inkMuted block">Session Duration</span>
-            <span className="text-base font-bold font-mono tabular-nums text-ink">{sessionSummary.duration}</span>
+          <div className="px-4 py-2.5">
+            <span className="text-[11px] text-inkMuted block">Duration</span>
+            <span className="text-sm font-mono tabular-nums font-semibold text-ink">{sessionSummary.duration}</span>
           </div>
-          <div className="bg-[#ECFDF5] border border-[#6EE7B7] rounded-lg px-3 py-2">
-            <span className="text-xs text-[#065F46] font-medium block">Neutral Pose</span>
-            <span className="text-base font-bold font-mono tabular-nums text-[#065F46]">{sessionSummary.neutralPct}%</span>
+          <div className="px-4 py-2.5">
+            <span className="text-[11px] text-inkMuted block">Neutral Pose</span>
+            <span className="text-sm font-mono tabular-nums font-semibold text-[#047857]">{sessionSummary.neutralPct}%</span>
           </div>
-          <div className="bg-[#FEF3C7] border border-[#FCD34D] rounded-lg px-3 py-2">
-            <span className="text-xs text-[#92400E] font-medium block">Working Pose</span>
-            <span className="text-base font-bold font-mono tabular-nums text-[#92400E]">{sessionSummary.workingPct}%</span>
+          <div className="px-4 py-2.5">
+            <span className="text-[11px] text-inkMuted block">Working Pose</span>
+            <span className="text-sm font-mono tabular-nums font-semibold text-[#B45309]">{sessionSummary.workingPct}%</span>
           </div>
-          <div className="bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg px-3 py-2 col-span-2 md:col-span-1">
-            <span className="text-xs text-[#991B1B] font-medium block">Bad Pose</span>
-            <span className="text-base font-bold font-mono tabular-nums text-[#991B1B]">{sessionSummary.badPct}%</span>
+          <div className="px-4 py-2.5 col-span-2 sm:col-span-1">
+            <span className="text-[11px] text-inkMuted block">Bad Pose</span>
+            <span className="text-sm font-mono tabular-nums font-semibold text-[#B91C1C]">{sessionSummary.badPct}%</span>
           </div>
         </div>
       )}
 
-      <div className="flex-1 min-h-[300px] w-full relative bg-[#FAFBF9] rounded-xl border border-borderline p-2.5">
+      <div className="flex-1 min-h-[340px] w-full relative bg-surface p-3 md:p-5">
         {loading && (
           <div
             role="status"
             aria-live="polite"
-            className="absolute inset-0 z-10 flex items-center justify-center bg-surface/85 rounded-xl"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-surface/85"
           >
-            <div className="text-brand font-semibold text-sm flex items-center gap-2.5">
-              <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-              <span>Loading recorded session telemetry...</span>
+            <div className="text-ink font-medium text-xs flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-ink border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+              <span>Loading session telemetry...</span>
             </div>
           </div>
         )}
 
         {!loading && activeError && (
-          <div
-            role="alert"
-            className="absolute inset-0 z-10 flex items-center justify-center p-4"
-          >
-            <div className="bg-surface border border-[#FCA5A5] rounded-xl p-5 max-w-md text-center flex flex-col items-center gap-3">
-              <AlertCircle className="w-6 h-6 text-[#991B1B]" aria-hidden="true" />
+          <div role="alert" className="absolute inset-0 z-10 flex items-center justify-center p-4">
+            <div className="border border-hairline bg-canvas px-6 py-5 rounded-lg max-w-md text-center flex flex-col items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-[#B91C1C]" aria-hidden="true" />
               <div>
-                <p className="text-sm font-bold text-[#991B1B]">Unable to load session history</p>
+                <p className="text-sm font-semibold text-ink">Unable to load session history</p>
                 <p className="text-xs text-inkMuted mt-1">{activeError}</p>
               </div>
               <button
                 type="button"
                 onClick={loadSessions}
-                className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold inline-flex items-center gap-2 transition-colors"
+                className="min-h-[44px] md:min-h-[36px] px-4 bg-ink hover:bg-[#262A30] text-white rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
-                <RotateCw className="w-4 h-4" aria-hidden="true" />
+                <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Retry</span>
               </button>
             </div>
@@ -452,21 +449,21 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
 
         {!loading && !activeError && chartData.length === 0 && (
           <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
-            <div className="bg-surface border border-borderline rounded-xl p-5 max-w-md text-center flex flex-col items-center gap-3">
+            <div className="border border-hairline bg-canvas px-6 py-5 rounded-lg max-w-md text-center flex flex-col items-center gap-3">
               <div>
-                <p className="text-sm font-bold text-ink">
+                <p className="text-sm font-semibold text-ink">
                   {selectedDate && sessions.length > 0
                     ? `No sessions recorded on ${selectedDate}`
                     : sessions.length === 0
-                    ? 'No recording sessions saved yet'
-                    : 'No telemetry samples in this session'}
+                    ? 'No sessions recorded yet'
+                    : 'No telemetry samples stored in this session'}
                 </p>
                 <p className="text-xs text-inkMuted mt-1">
                   {selectedDate && sessions.length > 0
-                    ? 'Clear the date filter to view sessions from other dates.'
+                    ? 'Clear the date filter to view recordings from other dates.'
                     : sessions.length === 0
-                    ? 'Start a recording session from the Monitoring Dashboard to capture IMU pitch data.'
-                    : 'This session closed before any 1 Hz sensor snapshots were stored.'}
+                    ? 'Start a recording session from Live Monitor to capture 1 Hz posture data.'
+                    : 'This recording stopped before any sensor frames were saved.'}
                 </p>
               </div>
 
@@ -474,7 +471,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                 <button
                   type="button"
                   onClick={() => setSelectedDate('')}
-                  className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold transition-colors"
+                  className="min-h-[44px] md:min-h-[36px] px-4 bg-ink hover:bg-[#262A30] text-white rounded-md text-xs font-semibold transition-colors"
                 >
                   Clear Date Filter
                 </button>
@@ -482,9 +479,9 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                 <button
                   type="button"
                   onClick={onNavigateDashboard}
-                  className="min-h-[44px] px-4 bg-brand hover:bg-brandHover text-white rounded-lg text-sm font-semibold transition-colors"
+                  className="min-h-[44px] md:min-h-[36px] px-4 bg-ink hover:bg-[#262A30] text-white rounded-md text-xs font-semibold transition-colors"
                 >
-                  Open Monitoring Dashboard
+                  Open Live Monitor
                 </button>
               ) : null}
             </div>
@@ -492,21 +489,18 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
         )}
 
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={chartData}
-            margin={{ top: 16, right: 24, left: 0, bottom: 16 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D9DDD7" />
+          <LineChart data={chartData} margin={{ top: 12, right: 20, left: 0, bottom: 12 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E5E9" />
             <XAxis
               dataKey="time"
-              tickMargin={10}
+              tickMargin={8}
               interval="preserveStartEnd"
-              tick={{ fontSize: 11, fill: '#4A5452' }}
-              axisLine={{ stroke: '#C6CEC9' }}
-              tickLine={{ stroke: '#C6CEC9' }}
+              tick={{ fontSize: 11, fill: '#525866' }}
+              axisLine={{ stroke: '#D5D9DF' }}
+              tickLine={{ stroke: '#D5D9DF' }}
             />
             <YAxis
-              tick={{ fontSize: 11, fill: '#4A5452', fontWeight: 500 }}
+              tick={{ fontSize: 11, fill: '#525866' }}
               domain={['auto', 'auto']}
               axisLine={false}
               tickLine={false}
@@ -519,20 +513,20 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                 key={i}
                 x1={range.start}
                 x2={range.end}
-                fill="#DC2626"
-                fillOpacity={0.06}
+                fill="#B91C1C"
+                fillOpacity={0.05}
               />
             ))}
 
             <Legend
               verticalAlign="top"
-              height={36}
-              wrapperStyle={{ fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+              height={34}
+              wrapperStyle={{ fontSize: '12px', fontWeight: 500, cursor: 'pointer' }}
               onClick={handleLegendClick}
               formatter={(value, entry: any) => {
                 const isActive = !hiddenLines[entry.dataKey];
                 return (
-                  <span style={{ color: isActive ? '#141918' : '#64748B', textDecoration: isActive ? 'none' : 'line-through' }}>
+                  <span style={{ color: isActive ? '#111315' : '#525866', textDecoration: isActive ? 'none' : 'line-through' }}>
                     {value}
                   </span>
                 );
@@ -547,7 +541,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                 dataKey={series.key}
                 hide={hiddenLines[series.key]}
                 stroke={series.color}
-                strokeWidth={2}
+                strokeWidth={1.75}
                 dot={<CustomDot dataKey={series.key} />}
                 activeDot={<CustomDot dataKey={series.key} />}
                 connectNulls={true}

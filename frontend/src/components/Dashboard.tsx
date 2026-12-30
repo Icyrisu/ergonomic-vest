@@ -1,13 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Socket } from 'socket.io-client';
-import {
-  Clock,
-  RotateCcw,
-  Play,
-  Square,
-  Wrench,
-  AlertTriangle
-} from 'lucide-react';
+import { RotateCcw, Play, Square } from 'lucide-react';
 
 import ThreeModel from './ThreeModel';
 import StartSessionModal from './dashboard/StartSessionModal';
@@ -26,33 +19,34 @@ interface SensorReading {
   status: PostureStatus | 'Waiting';
 }
 
-const getSensorCardClasses = (status: PostureStatus | 'Waiting') => {
-  if (status === 'Bad Pose') {
-    return {
-      card: 'p-2.5 rounded-lg border border-[#FCA5A5] bg-[#FEE2E2]/60 flex flex-col justify-between gap-1 transition-colors',
-      value: 'text-lg font-bold font-mono tabular-nums tracking-tight text-[#991B1B]',
-      badge: 'text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] inline-block self-start',
-    };
-  }
-  if (status === 'Working Pose') {
-    return {
-      card: 'p-2.5 rounded-lg border border-[#FCD34D] bg-[#FEF3C7]/60 flex flex-col justify-between gap-1 transition-colors',
-      value: 'text-lg font-bold font-mono tabular-nums tracking-tight text-[#92400E]',
-      badge: 'text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] inline-block self-start',
-    };
-  }
-  if (status === 'Neutral Pose') {
-    return {
-      card: 'p-2.5 rounded-lg border border-[#6EE7B7] bg-[#ECFDF5]/60 flex flex-col justify-between gap-1 transition-colors',
-      value: 'text-lg font-bold font-mono tabular-nums tracking-tight text-[#065F46]',
-      badge: 'text-[11px] font-semibold px-2 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] border border-[#6EE7B7] inline-block self-start',
-    };
-  }
-  return {
-    card: 'p-2.5 rounded-lg border border-borderline bg-canvas/60 flex flex-col justify-between gap-1 transition-colors',
-    value: 'text-lg font-bold font-mono tabular-nums tracking-tight text-inkMuted',
-    badge: 'text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1] inline-block self-start',
-  };
+const MAX_TRACE_POINTS = 40;
+
+const getStatusColor = (status: PostureStatus | 'Waiting') => {
+  if (status === 'Bad Pose') return { text: 'text-[#B91C1C]', dot: 'bg-[#B91C1C]', bar: 'bg-[#B91C1C]', short: 'Bad' };
+  if (status === 'Working Pose') return { text: 'text-[#B45309]', dot: 'bg-[#B45309]', bar: 'bg-[#B45309]', short: 'Working' };
+  if (status === 'Neutral Pose') return { text: 'text-[#047857]', dot: 'bg-[#047857]', bar: 'bg-[#047857]', short: 'Neutral' };
+  return { text: 'text-inkMuted', dot: 'bg-[#9CA3AF]', bar: 'bg-[#9CA3AF]', short: 'Idle' };
+};
+
+const computeTiltPercent = (sid: string, pitch: number | null) => {
+  if (pitch === null) return 0;
+  const deviation = sid === 'B' || sid === 'C' ? Math.abs(pitch) : Math.abs(pitch + 90);
+  return Math.min(100, Math.max(2, Math.round((deviation / 90) * 100)));
+};
+
+const buildPolylinePoints = (values: number[], width: number, height: number) => {
+  if (values.length < 2) return '';
+  const stepX = width / (MAX_TRACE_POINTS - 1);
+  const startOffset = (MAX_TRACE_POINTS - values.length) * stepX;
+  return values
+    .map((v, i) => {
+      const clamped = Math.max(-100, Math.min(10, v));
+      const norm = (clamped - (-100)) / 110;
+      const x = startOffset + i * stepX;
+      const y = height - norm * height;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
 };
 
 export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketConnected = false }: DashboardProps) {
@@ -68,7 +62,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   const [activeCameraView, setActiveCameraView] = useState<'perspective' | 'front' | 'side'>('perspective');
   const [showCharacter, setShowCharacter] = useState<boolean>(true);
   const [showSensors, setShowSensors] = useState<boolean>(true);
-  const [tareFeedback, setTareFeedback] = useState<string | null>(null);
+  const [tareFeedback, setTareFeedback] = useState<boolean>(false);
+  const [traceData, setTraceData] = useState<{ s1: number[]; s4: number[] }>({ s1: [], s4: [] });
 
   const lastSensorState = useRef<Record<string, SensorReading>>({
     A: { pitch: null, status: 'Waiting' },
@@ -78,9 +73,9 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     E: { pitch: null, status: 'Waiting' },
     F: { pitch: null, status: 'Waiting' },
   });
+  const traceRef = useRef<{ s1: number[]; s4: number[] }>({ s1: [], s4: [] });
   const lastThrottleTime = useRef<number>(0);
   const hasReceivedAnyRef = useRef<boolean>(false);
-  const [sensorValues] = useState<Record<string, SensorReading>>(lastSensorState.current);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
@@ -161,26 +156,37 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         setHasTelemetry(true);
       }
 
-      const styles = getSensorCardClasses(statusVal);
-      const uiLabel = document.getElementById(`val-${sid}`);
-      const uiStatus = document.getElementById(`status-${sid}`);
-      const uiCard = document.getElementById(`card-${sid}`);
-
-      if (uiLabel) {
-        uiLabel.textContent = `${pitchVal.toFixed(1)}°`;
-        uiLabel.className = styles.value;
-      }
-      if (uiStatus) {
-        uiStatus.textContent = statusVal;
-        uiStatus.className = styles.badge;
-      }
-      if (uiCard) {
-        uiCard.className = styles.card;
+      if (sid === 'A') {
+        traceRef.current.s1 = [...traceRef.current.s1.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
+      } else if (sid === 'D') {
+        traceRef.current.s4 = [...traceRef.current.s4.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
       }
 
-      const rxTicker = document.getElementById('rx-debug-ticker');
-      if (rxTicker) {
-        rxTicker.textContent = `Last packet: ${data.topic} (${pitchVal.toFixed(1)}°) at ${new Date().toLocaleTimeString()}`;
+      const palette = getStatusColor(statusVal);
+      const valEl = document.getElementById(`val-${sid}`);
+      const statusTextEl = document.getElementById(`status-text-${sid}`);
+      const statusDotEl = document.getElementById(`status-dot-${sid}`);
+      const barEl = document.getElementById(`bar-${sid}`);
+
+      if (valEl) {
+        valEl.textContent = `${pitchVal.toFixed(1)}°`;
+        valEl.className = 'font-mono tabular-nums text-xs font-semibold text-right text-ink';
+      }
+      if (statusTextEl) {
+        statusTextEl.textContent = palette.short;
+        statusTextEl.className = `text-xs font-medium ${palette.text}`;
+      }
+      if (statusDotEl) {
+        statusDotEl.className = `w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`;
+      }
+      if (barEl) {
+        barEl.style.width = `${computeTiltPercent(sid, pitchVal)}%`;
+        barEl.className = `h-full rounded-full transition-[width] duration-150 ${palette.bar}`;
+      }
+
+      const rxBar = document.getElementById('status-bar-rx');
+      if (rxBar) {
+        rxBar.textContent = `RX ${data.topic} ${pitchVal.toFixed(1)}° · ${new Date().toLocaleTimeString()}`;
       }
 
       if ((window as any).updateBoneStatus) {
@@ -213,6 +219,10 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
           ? 'Working Pose'
           : 'Neutral Pose';
         setOverallStatus(prev => (prev !== newOverall ? newOverall : prev));
+        setTraceData({
+          s1: traceRef.current.s1.slice(),
+          s4: traceRef.current.s4.slice(),
+        });
       }
     };
 
@@ -237,8 +247,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     };
 
     const handleTareAck = () => {
-      setTareFeedback('Zero set (0°)');
-      setTimeout(() => setTareFeedback(null), 3000);
+      setTareFeedback(true);
+      setTimeout(() => setTareFeedback(false), 2500);
     };
 
     socket.on('sensor_data', handleSensorData);
@@ -287,8 +297,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     if (socket) {
       socket.emit('tare_request', { timestamp: new Date().toISOString() });
     }
-    setTareFeedback('Zero set (0°)');
-    setTimeout(() => setTareFeedback(null), 3000);
+    setTareFeedback(true);
+    setTimeout(() => setTareFeedback(false), 2500);
   };
 
   const spineSensors = [
@@ -303,319 +313,311 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     { id: 'C', code: 'S3', label: 'Left Arm' },
   ];
 
-  const overallBadgeStyle = !hasTelemetry
-    ? 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]'
+  const verdictBorder = !hasTelemetry
+    ? 'border-l-[#9CA3AF]'
     : overallStatus === 'Bad Pose'
-    ? 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]'
+    ? 'border-l-[#B91C1C]'
     : overallStatus === 'Working Pose'
-    ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
-    : 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]';
+    ? 'border-l-[#B45309]'
+    : 'border-l-[#047857]';
 
-  const overallDotStyle = !hasTelemetry
-    ? 'bg-[#64748B]'
+  const verdictColor = !hasTelemetry
+    ? 'text-inkMuted'
     : overallStatus === 'Bad Pose'
-    ? 'bg-[#DC2626]'
+    ? 'text-[#B91C1C]'
     : overallStatus === 'Working Pose'
-    ? 'bg-[#D97706]'
-    : 'bg-[#059669]';
+    ? 'text-[#B45309]'
+    : 'text-[#047857]';
 
-  const renderSensorCard = (s: { id: string; code: string; label: string }) => {
-    const data = sensorValues[s.id] || { pitch: null, status: 'Waiting' };
-    const styles = getSensorCardClasses(data.status);
+  const renderSensorRow = (s: { id: string; code: string; label: string }) => {
+    const reading = lastSensorState.current[s.id] || { pitch: null, status: 'Waiting' };
+    const palette = getStatusColor(reading.status);
+    const pct = computeTiltPercent(s.id, reading.pitch);
 
     return (
-      <div key={s.id} id={`card-${s.id}`} className={styles.card}>
-        <div className="flex items-center justify-between gap-1">
-          <span className="text-xs font-medium text-inkMuted truncate">{s.label}</span>
-          <span className="text-[11px] font-mono font-semibold text-ink bg-surface/90 border border-borderline px-1.5 py-0.5 rounded shrink-0">
-            {s.code}
-          </span>
+      <div
+        key={s.id}
+        className="grid grid-cols-[1fr_68px_66px_68px] items-center gap-2 px-4 py-2.5 border-b border-[#F0F2F4] last:border-b-0"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-mono text-xs font-semibold text-inkMuted w-5 shrink-0">{s.code}</span>
+          <span className="text-xs font-medium text-ink truncate">{s.label}</span>
         </div>
 
-        <span id={`val-${s.id}`} className={styles.value}>
-          {data.pitch !== null ? `${data.pitch.toFixed(1)}°` : '--.-°'}
+        <div className="h-1.5 w-full bg-[#ECEEF1] rounded-full overflow-hidden" aria-hidden="true">
+          <div
+            id={`bar-${s.id}`}
+            style={{ width: `${pct}%` }}
+            className={`h-full rounded-full transition-[width] duration-150 ${palette.bar}`}
+          />
+        </div>
+
+        <span
+          id={`val-${s.id}`}
+          className={`font-mono tabular-nums text-xs font-semibold text-right ${
+            reading.pitch !== null ? 'text-ink' : 'text-inkMuted'
+          }`}
+        >
+          {reading.pitch !== null ? `${reading.pitch.toFixed(1)}°` : '--.-°'}
         </span>
 
-        <span id={`status-${s.id}`} className={styles.badge}>
-          {data.status === 'Waiting' ? 'Waiting' : data.status}
-        </span>
+        <div className="flex items-center justify-end gap-1.5">
+          <span id={`status-dot-${s.id}`} className={`w-1.5 h-1.5 rounded-full shrink-0 ${palette.dot}`} aria-hidden="true" />
+          <span id={`status-text-${s.id}`} className={`text-xs font-medium ${palette.text}`}>
+            {palette.short}
+          </span>
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
-      {(!isSocketConnected || mqttStatus === 'OFFLINE') && (
-        <div
-          role="status"
-          className="bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] px-3.5 py-2.5 rounded-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium shrink-0"
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>
-            {!isSocketConnected
-              ? 'WebSocket is offline. Waiting to reconnect to the backend telemetry service.'
-              : 'MQTT broker is offline. Live vest sensor readings are paused until connection resumes.'}
-          </span>
-        </div>
-      )}
-
+    <div className="flex flex-col lg:flex-row lg:flex-1 lg:min-h-0 bg-surface">
       <section
-        aria-label="Live posture and connection status"
-        className="bg-surface px-3.5 py-2.5 rounded-xl border border-borderline flex flex-col xl:flex-row xl:items-center justify-between gap-3 shrink-0"
+        aria-label="3D Biomechanics Viewport"
+        className="relative shrink-0 lg:shrink lg:flex-1 h-[380px] sm:h-[440px] lg:h-auto lg:min-h-0 bg-canvas border-b lg:border-b-0 lg:border-r border-hairline overflow-hidden"
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-inkMuted">Overall Posture</span>
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 py-1 rounded-md border ${overallBadgeStyle}`}
-            >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${overallDotStyle}`} aria-hidden="true" />
-              {hasTelemetry ? overallStatus : 'Waiting for telemetry'}
-            </span>
-          </div>
+        <ThreeModel />
 
-          <span
-            className={`inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-md border ${
-              isMLMode
-                ? 'bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]'
-                : 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
-            }`}
-            title={
-              isMLMode
-                ? 'Posture evaluated using the trained Random Forest model'
-                : 'Manual threshold mode for dataset collection without ML'
-            }
-          >
-            {isMLMode ? 'ML Model Active' : 'Dataset Mode'}
+        <div
+          className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 inline-flex bg-surface border border-[#D5D9DF] rounded-md overflow-hidden"
+          role="group"
+          aria-label="Camera presets"
+        >
+          {(
+            [
+              { key: 'side', label: 'Side' },
+              { key: 'front', label: 'Front' },
+              { key: 'perspective', label: '3D Iso' },
+            ] as const
+          ).map((preset, idx) => (
+            <button
+              key={preset.key}
+              type="button"
+              aria-pressed={activeCameraView === preset.key}
+              onClick={() => handleCameraChange(preset.key)}
+              className={`min-h-[44px] md:min-h-[32px] px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                idx > 0 ? 'border-l border-[#D5D9DF]' : ''
+              } ${
+                activeCameraView === preset.key
+                  ? 'bg-ink text-white'
+                  : 'bg-surface text-inkMuted hover:text-ink hover:bg-canvas'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="pointer-events-none absolute bottom-3 right-3.5 hidden sm:block">
+          <span className="text-[11px] font-mono text-inkMuted">
+            Drag to orbit · Scroll to zoom
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-1 rounded-md border ${
-                isSocketConnected
-                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]'
-                  : 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]'
-              }`}
-              title="WebSocket connection to backend"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${isSocketConnected ? 'bg-[#059669]' : 'bg-[#DC2626]'}`}
-                aria-hidden="true"
-              />
-              WS {isSocketConnected ? 'Online' : 'Offline'}
-            </span>
-
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-1 rounded-md border ${
-                mqttStatus === 'ONLINE'
-                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]'
-                  : mqttStatus === 'OFFLINE'
-                  ? 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]'
-                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
-              }`}
-              title="Backend connection to MQTT broker"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  mqttStatus === 'ONLINE'
-                    ? 'bg-[#059669]'
-                    : mqttStatus === 'OFFLINE'
-                    ? 'bg-[#DC2626]'
-                    : 'bg-[#D97706]'
-                }`}
-                aria-hidden="true"
-              />
-              MQTT {mqttStatus === 'ONLINE' ? 'Online' : mqttStatus === 'OFFLINE' ? 'Offline' : 'Checking'}
-            </span>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums font-semibold text-ink bg-canvas px-2.5 py-1.5 rounded-md border border-borderline">
-            <Clock className="w-3.5 h-3.5 text-inkMuted shrink-0" aria-hidden="true" />
-            <span>{isSessionActive ? formatTimer(elapsedSeconds) : '00:00'}</span>
-            <span
-              className={`text-[11px] font-sans font-semibold px-1.5 py-0.5 rounded ${
-                isSessionActive
-                  ? 'bg-[#FEE2E2] text-[#991B1B]'
-                  : 'text-inkMuted'
+        <div className="absolute bottom-2.5 left-2.5 sm:bottom-3 sm:left-3 flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex bg-surface border border-[#D5D9DF] rounded-md overflow-hidden"
+            role="group"
+            aria-label="Viewport layers"
+          >
+            <button
+              type="button"
+              aria-pressed={showCharacter}
+              onClick={handleToggleCharacter}
+              className={`min-h-[44px] md:min-h-[32px] px-3 text-xs font-medium transition-colors ${
+                showCharacter
+                  ? 'bg-ink text-white'
+                  : 'bg-surface text-inkMuted hover:text-ink hover:bg-canvas'
               }`}
             >
-              {isSessionActive ? 'REC' : 'Idle'}
-            </span>
+              Mesh
+            </button>
+            <button
+              type="button"
+              aria-pressed={showSensors}
+              onClick={handleToggleSensors}
+              className={`min-h-[44px] md:min-h-[32px] px-3 text-xs font-medium border-l border-[#D5D9DF] transition-colors ${
+                showSensors
+                  ? 'bg-ink text-white'
+                  : 'bg-surface text-inkMuted hover:text-ink hover:bg-canvas'
+              }`}
+            >
+              Sensors
+            </button>
           </div>
 
           <button
             type="button"
             onClick={handleTare}
-            title="Set current upright posture as zero baseline"
-            className="min-h-[44px] md:min-h-[36px] px-3 text-xs font-semibold bg-surface hover:bg-canvas active:bg-brandSoft text-ink border border-borderline rounded-lg transition-colors inline-flex items-center gap-1.5"
+            title="Zero upright baseline (0°)"
+            className="min-h-[44px] md:min-h-[32px] px-3 bg-surface hover:bg-canvas border border-[#D5D9DF] rounded-md text-xs font-medium text-ink inline-flex items-center gap-1.5 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 text-inkMuted shrink-0" aria-hidden="true" />
-            {tareFeedback ? <span className="text-[#065F46]">{tareFeedback}</span> : <span>Tare 0°</span>}
+            <span className={tareFeedback ? 'text-[#047857] font-semibold' : ''}>
+              {tareFeedback ? 'Zero set (0°)' : 'Tare 0°'}
+            </span>
           </button>
         </div>
       </section>
 
-      <div className="flex flex-col lg:flex-row gap-3 lg:flex-1 lg:min-h-0">
-        <section
-          aria-label="3D Biomechanics Model"
-          className="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 bg-surface rounded-xl border border-borderline flex flex-col overflow-hidden"
-        >
-          <div className="px-3.5 py-2.5 bg-surface border-b border-borderline flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div>
-              <h2 className="text-sm font-bold text-ink leading-tight">3D Biomechanics Model</h2>
-              <p className="text-xs text-inkMuted hidden sm:block mt-0.5">
-                Drag to rotate view, scroll to zoom
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1.5" role="group" aria-label="Camera presets">
-              {(
-                [
-                  { key: 'side', label: 'Side' },
-                  { key: 'front', label: 'Front' },
-                  { key: 'perspective', label: '3D Iso' },
-                ] as const
-              ).map(preset => (
-                <button
-                  key={preset.key}
-                  type="button"
-                  aria-pressed={activeCameraView === preset.key}
-                  onClick={() => handleCameraChange(preset.key)}
-                  className={`min-h-[44px] md:min-h-[36px] px-3 text-xs font-semibold rounded-lg border whitespace-nowrap transition-colors ${
-                    activeCameraView === preset.key
-                      ? 'bg-brand text-white border-brand'
-                      : 'bg-surface text-inkMuted border-borderline hover:bg-canvas hover:text-ink'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="relative h-[340px] sm:h-[380px] lg:h-auto lg:flex-1 lg:min-h-[320px] w-full bg-[#FAFBF9]">
-            <ThreeModel />
-
-            <div
-              className="absolute bottom-3 left-3 flex items-center gap-2 bg-surface/95 p-1.5 rounded-lg border border-borderline"
-              role="group"
-              aria-label="3D display layers"
-            >
-              <button
-                type="button"
-                aria-pressed={showCharacter}
-                onClick={handleToggleCharacter}
-                className={`min-h-[44px] md:min-h-[34px] px-3 rounded-md font-semibold text-xs transition-colors border ${
-                  showCharacter
-                    ? 'bg-ink text-white border-ink'
-                    : 'bg-surface text-inkMuted border-borderline hover:bg-canvas hover:text-ink'
-                }`}
-              >
-                Mesh
-              </button>
-              <button
-                type="button"
-                aria-pressed={showSensors}
-                onClick={handleToggleSensors}
-                className={`min-h-[44px] md:min-h-[34px] px-3 rounded-md font-semibold text-xs transition-colors border ${
-                  showSensors
-                    ? 'bg-ink text-white border-ink'
-                    : 'bg-surface text-inkMuted border-borderline hover:bg-canvas hover:text-ink'
-                }`}
-              >
-                Sensors
-              </button>
-            </div>
-
-            <div className="hidden xl:block absolute bottom-3 right-3 bg-surface/95 px-2.5 py-1.5 rounded-md border border-borderline">
-              <span id="rx-debug-ticker" className="text-[11px] font-mono tabular-nums text-inkMuted">
-                Waiting for MQTT telemetry
+      <aside
+        aria-label="Telemetry inspector and session controls"
+        className="w-full lg:w-[390px] xl:w-[420px] bg-surface flex flex-col shrink-0 lg:overflow-y-auto"
+      >
+        <div className="px-4 py-3 border-b border-hairline flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono tabular-nums text-base font-semibold text-ink">
+              {isSessionActive ? formatTimer(elapsedSeconds) : '00:00'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-inkMuted">
+              <span
+                className={`w-2 h-2 rounded-full ${isSessionActive ? 'bg-[#B91C1C]' : 'bg-[#9CA3AF]'}`}
+                aria-hidden="true"
+              />
+              <span className={isSessionActive ? 'text-[#B91C1C] font-semibold' : ''}>
+                {isSessionActive ? 'Recording' : 'Standby'}
               </span>
-            </div>
+            </span>
           </div>
-        </section>
 
-        <aside
-          aria-label="Session controls and sensor readings"
-          className="w-full lg:w-[340px] xl:w-[380px] flex flex-col gap-3 shrink-0"
-        >
           {!isSessionActive ? (
             <button
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="w-full min-h-[48px] px-4 bg-brand hover:bg-brandHover active:bg-[#08382A] text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className="min-h-[44px] md:min-h-[36px] px-4 bg-ink hover:bg-[#262A30] text-white rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-              <span>Start Recording Session</span>
+              <Play className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+              <span>Start Session</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setIsStopModalOpen(true)}
-              className="w-full min-h-[48px] px-4 bg-[#B91C1C] hover:bg-[#991B1B] active:bg-[#7F1D1D] text-white rounded-xl font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className="min-h-[44px] md:min-h-[36px] px-4 bg-[#B91C1C] hover:bg-[#991B1B] text-white rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              <Square className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-              <span>Stop Recording Session</span>
+              <Square className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
+              <span>Stop Session</span>
             </button>
           )}
+        </div>
 
-          <div className="bg-surface p-3.5 rounded-xl border border-borderline flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
-                  wrenchStatus
-                    ? 'bg-[#ECFDF5] border-[#6EE7B7] text-[#065F46]'
-                    : 'bg-canvas border-borderline text-inkMuted'
-                }`}
-                aria-hidden="true"
-              >
-                <Wrench className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-ink leading-tight">Impact Wrench</h2>
-                <p className="text-xs text-inkMuted mt-0.5">Tool vibration telemetry</p>
-              </div>
-            </div>
-
+        <div className={`px-4 py-3.5 border-b border-hairline border-l-4 ${verdictBorder}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-inkMuted">Overall Posture</span>
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono text-xs font-semibold shrink-0 ${
-                wrenchStatus
-                  ? 'bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]'
-                  : 'bg-[#F1F5F9] text-[#475569] border-[#CBD5E1]'
-              }`}
+              className={`font-mono text-[11px] font-medium ${isMLMode ? 'text-[#1D4ED8]' : 'text-[#B45309]'}`}
+              title={
+                isMLMode
+                  ? 'Random Forest classifier active'
+                  : 'Manual angle threshold mode for dataset capture'
+              }
             >
-              <span
-                className={`w-2 h-2 rounded-full ${wrenchStatus ? 'bg-[#059669]' : 'bg-[#64748B]'}`}
-                aria-hidden="true"
-              />
-              {wrenchStatus ? 'ACTIVE (ON)' : 'OFF'}
+              {isMLMode ? 'Random Forest ML' : 'Manual Threshold'}
             </span>
           </div>
+          <p className={`text-xl font-bold tracking-tight mt-1 ${verdictColor}`}>
+            {hasTelemetry ? overallStatus : 'Waiting for Telemetry'}
+          </p>
+          {(!isSocketConnected || mqttStatus === 'OFFLINE') && (
+            <p role="status" className="text-xs text-[#B45309] mt-1">
+              {!isSocketConnected
+                ? 'Backend WebSocket offline. Reconnecting automatically.'
+                : 'MQTT broker offline. Sensor updates paused.'}
+            </p>
+          )}
+        </div>
 
-          <div className="bg-surface p-3.5 rounded-xl border border-borderline flex flex-col gap-3 flex-1">
-            <div className="flex items-baseline justify-between gap-2 border-b border-borderline pb-2">
-              <h2 className="text-sm font-bold text-ink">Pitch Angles</h2>
-              <span className="text-xs text-inkMuted">Relative to upright</span>
-            </div>
+        <div className="border-b border-hairline">
+          <div className="grid grid-cols-[1fr_68px_66px_68px] items-center gap-2 px-4 py-2 bg-canvas border-b border-hairline text-[11px] font-semibold text-inkMuted">
+            <span>Spine Channels</span>
+            <span>Tilt</span>
+            <span className="text-right">Pitch</span>
+            <span className="text-right">Status</span>
+          </div>
+          <div>
+            {spineSensors.map(renderSensorRow)}
+          </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-inkMuted">Spine Chain (S1, S4, S5, S6)</span>
-              <div className="grid grid-cols-2 gap-2">
-                {spineSensors.map(renderSensorCard)}
-              </div>
-            </div>
+          <div className="px-4 py-1.5 bg-canvas border-y border-hairline text-[11px] font-semibold text-inkMuted">
+            Arm Channels
+          </div>
+          <div>
+            {armSensors.map(renderSensorRow)}
+          </div>
+        </div>
 
-            <div className="flex flex-col gap-1.5 pt-2 border-t border-borderline">
-              <span className="text-xs font-semibold text-inkMuted">Arms (S2, S3)</span>
-              <div className="grid grid-cols-2 gap-2">
-                {armSensors.map(renderSensorCard)}
-              </div>
+        <div className="px-4 py-3 border-b border-hairline flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-mono text-xs font-semibold text-inkMuted w-5 shrink-0">WR</span>
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-ink block leading-tight">Impact Wrench</span>
+              <span className="text-[11px] text-inkMuted block leading-tight">50 Hz FFT tool telemetry</span>
             </div>
           </div>
-        </aside>
-      </div>
+
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold shrink-0">
+            <span
+              className={`w-2 h-2 rounded-full ${wrenchStatus ? 'bg-[#047857]' : 'bg-[#9CA3AF]'}`}
+              aria-hidden="true"
+            />
+            <span className={wrenchStatus ? 'text-[#047857]' : 'text-inkMuted'}>
+              {wrenchStatus ? 'ACTIVE (ON)' : 'OFF'}
+            </span>
+          </span>
+        </div>
+
+        <div className="px-4 py-3 flex-1 flex flex-col min-h-[140px]">
+          <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+            <span className="text-xs font-medium text-inkMuted">Live Spine Trace</span>
+            <div className="flex items-center gap-3 text-[11px] font-mono">
+              <span className="inline-flex items-center gap-1.5 text-ink">
+                <span className="w-2.5 h-0.5 bg-ink inline-block" aria-hidden="true" />
+                S1
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#1D4ED8]">
+                <span className="w-2.5 h-0.5 bg-[#1D4ED8] inline-block" aria-hidden="true" />
+                S4
+              </span>
+            </div>
+          </div>
+
+          <div className="relative flex-1 min-h-[96px] w-full bg-canvas border border-hairline rounded overflow-hidden">
+            <svg viewBox="0 0 320 80" preserveAspectRatio="none" className="w-full h-full block" aria-hidden="true">
+              <line x1="0" y1="7" x2="320" y2="7" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="0" y1="40" x2="320" y2="40" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="0" y1="73" x2="320" y2="73" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
+              {traceData.s4.length >= 2 && (
+                <polyline
+                  fill="none"
+                  stroke="#1D4ED8"
+                  strokeWidth="1.75"
+                  points={buildPolylinePoints(traceData.s4, 320, 80)}
+                />
+              )}
+              {traceData.s1.length >= 2 && (
+                <polyline
+                  fill="none"
+                  stroke="#111315"
+                  strokeWidth="1.75"
+                  points={buildPolylinePoints(traceData.s1, 320, 80)}
+                />
+              )}
+            </svg>
+
+            {traceData.s1.length < 2 && traceData.s4.length < 2 && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-[11px] font-mono text-inkMuted bg-canvas/90 px-2 py-0.5">
+                  Awaiting live pitch stream
+                </span>
+              </div>
+            )}
+
+            <span className="pointer-events-none absolute top-1 left-1.5 text-[10px] font-mono text-inkMuted">0°</span>
+            <span className="pointer-events-none absolute bottom-1 left-1.5 text-[10px] font-mono text-inkMuted">-90°</span>
+          </div>
+        </div>
+      </aside>
 
       <StartSessionModal
         isOpen={isModalOpen}
