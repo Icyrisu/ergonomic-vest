@@ -11,8 +11,8 @@ const sensorState = {
     'UMJ/EV/S2': { current: 0.0, prev: 0.0, historyRel: [0.0] },
     'UMJ/EV/S3': { current: 0.0, prev: 0.0, historyRel: [0.0] },
     'UMJ/EV/S4': { current: -90.0, prev: -90.0, historyRel: [0.0] },
-    'UMJ/EV/S5': { current: -95.0, prev: -95.0, historyRel: [-5.0] },
-    'UMJ/EV/S6': { current: -95.0, prev: -95.0, historyRel: [-5.0] },
+    'UMJ/EV/S5': { current: -90.0, prev: -90.0, historyRel: [0.0] },
+    'UMJ/EV/S6': { current: -90.0, prev: -90.0, historyRel: [0.0] },
 };
 
 function loadModel() {

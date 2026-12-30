@@ -63,7 +63,12 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
   const [showCharacter, setShowCharacter] = useState<boolean>(true);
   const [showSensors, setShowSensors] = useState<boolean>(true);
   const [tareFeedback, setTareFeedback] = useState<boolean>(false);
-  const [traceData, setTraceData] = useState<{ s1: number[]; s4: number[] }>({ s1: [], s4: [] });
+  const [traceData, setTraceData] = useState<{ s1: number[]; s4: number[]; s5: number[]; s6: number[] }>({
+    s1: [],
+    s4: [],
+    s5: [],
+    s6: [],
+  });
 
   const lastSensorState = useRef<Record<string, SensorReading>>({
     A: { pitch: null, status: 'Waiting' },
@@ -73,7 +78,12 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
     E: { pitch: null, status: 'Waiting' },
     F: { pitch: null, status: 'Waiting' },
   });
-  const traceRef = useRef<{ s1: number[]; s4: number[] }>({ s1: [], s4: [] });
+  const traceRef = useRef<{ s1: number[]; s4: number[]; s5: number[]; s6: number[] }>({
+    s1: [],
+    s4: [],
+    s5: [],
+    s6: [],
+  });
   const lastThrottleTime = useRef<number>(0);
   const hasReceivedAnyRef = useRef<boolean>(false);
 
@@ -160,6 +170,10 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         traceRef.current.s1 = [...traceRef.current.s1.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
       } else if (sid === 'D') {
         traceRef.current.s4 = [...traceRef.current.s4.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
+      } else if (sid === 'E') {
+        traceRef.current.s5 = [...traceRef.current.s5.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
+      } else if (sid === 'F') {
+        traceRef.current.s6 = [...traceRef.current.s6.slice(-(MAX_TRACE_POINTS - 1)), pitchVal];
       }
 
       const palette = getStatusColor(statusVal);
@@ -222,6 +236,8 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         setTraceData({
           s1: traceRef.current.s1.slice(),
           s4: traceRef.current.s4.slice(),
+          s5: traceRef.current.s5.slice(),
+          s6: traceRef.current.s6.slice(),
         });
       }
     };
@@ -570,14 +586,22 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         <div className="px-4 py-3 flex-1 flex flex-col min-h-[140px]">
           <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
             <span className="text-xs font-medium text-inkMuted">Live Spine Trace</span>
-            <div className="flex items-center gap-3 text-[11px] font-mono">
-              <span className="inline-flex items-center gap-1.5 text-ink">
+            <div className="flex items-center gap-2.5 text-[11px] font-mono">
+              <span className="inline-flex items-center gap-1 text-ink">
                 <span className="w-2.5 h-0.5 bg-ink inline-block" aria-hidden="true" />
                 S1
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#1D4ED8]">
+              <span className="inline-flex items-center gap-1 text-[#1D4ED8]">
                 <span className="w-2.5 h-0.5 bg-[#1D4ED8] inline-block" aria-hidden="true" />
                 S4
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#B45309]">
+                <span className="w-2.5 h-0.5 bg-[#B45309] inline-block" aria-hidden="true" />
+                S5
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#B91C1C]">
+                <span className="w-2.5 h-0.5 bg-[#B91C1C] inline-block" aria-hidden="true" />
+                S6
               </span>
             </div>
           </div>
@@ -587,6 +611,22 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
               <line x1="0" y1="7" x2="320" y2="7" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
               <line x1="0" y1="40" x2="320" y2="40" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
               <line x1="0" y1="73" x2="320" y2="73" stroke="#E2E5E9" strokeWidth="1" strokeDasharray="3 3" />
+              {traceData.s6.length >= 2 && (
+                <polyline
+                  fill="none"
+                  stroke="#B91C1C"
+                  strokeWidth="1.75"
+                  points={buildPolylinePoints(traceData.s6, 320, 80)}
+                />
+              )}
+              {traceData.s5.length >= 2 && (
+                <polyline
+                  fill="none"
+                  stroke="#B45309"
+                  strokeWidth="1.75"
+                  points={buildPolylinePoints(traceData.s5, 320, 80)}
+                />
+              )}
               {traceData.s4.length >= 2 && (
                 <polyline
                   fill="none"
@@ -605,13 +645,16 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
               )}
             </svg>
 
-            {traceData.s1.length < 2 && traceData.s4.length < 2 && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-[11px] font-mono text-inkMuted bg-canvas/90 px-2 py-0.5">
-                  Awaiting live pitch stream
-                </span>
-              </div>
-            )}
+            {traceData.s1.length < 2 &&
+              traceData.s4.length < 2 &&
+              traceData.s5.length < 2 &&
+              traceData.s6.length < 2 && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="text-[11px] font-mono text-inkMuted bg-canvas/90 px-2 py-0.5">
+                    Awaiting live pitch stream
+                  </span>
+                </div>
+              )}
 
             <span className="pointer-events-none absolute top-1 left-1.5 text-[10px] font-mono text-inkMuted">0°</span>
             <span className="pointer-events-none absolute bottom-1 left-1.5 text-[10px] font-mono text-inkMuted">-90°</span>

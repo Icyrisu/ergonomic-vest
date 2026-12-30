@@ -20,9 +20,6 @@ let activeNeutralPoses = {
     'UMJ/EV/S6': [-10, 10],
 };
 
-const S5_SYNTH_OFFSET = parseFloat(process.env.S5_SYNTH_OFFSET ?? '-5.0');
-const S6_SYNTH_OFFSET = parseFloat(process.env.S6_SYNTH_OFFSET ?? '-5.0');
-
 const evaluateAndEmitSensor = (sensorTopic, sensorPitch) => {
     let status = 'Neutral Pose';
     let mlConfidence = null;
@@ -210,18 +207,7 @@ const mqttService = {
 
                 if (pitchRaw !== undefined) {
                     const pitch = parseFloat(pitchRaw);
-
-                    if (normTopic !== 'UMJ/EV/S5' && normTopic !== 'UMJ/EV/S6') {
-                        evaluateAndEmitSensor(normTopic, pitch);
-                    }
-
-                    if (normTopic === 'UMJ/EV/S1') {
-                        const s5Pitch = parseFloat((pitch + S5_SYNTH_OFFSET).toFixed(2));
-                        evaluateAndEmitSensor('UMJ/EV/S5', s5Pitch);
-                    } else if (normTopic === 'UMJ/EV/S4') {
-                        const s6Pitch = parseFloat((pitch + S6_SYNTH_OFFSET).toFixed(2));
-                        evaluateAndEmitSensor('UMJ/EV/S6', s6Pitch);
-                    }
+                    evaluateAndEmitSensor(normTopic, pitch);
                 } else {
                     logger.warn(`[MQTT] Topic ${topic} received without numeric pitch field: ${rawStr}`);
                 }

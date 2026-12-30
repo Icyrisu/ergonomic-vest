@@ -163,7 +163,7 @@ export default function App() {
             ? 'Telemetry link disconnected'
             : mqttStatus === 'OFFLINE'
             ? 'MQTT broker offline'
-            : 'Listening on UMJ/EV/#'}
+            : ''}
         </span>
         <span className="shrink-0 truncate">
           University of Muhammadiyah Jakarta · 2026
