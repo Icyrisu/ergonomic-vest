@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../../services/api';
+import { BOARD_POSITIONS } from '../../constants/boardPositions';
 
 interface StartSessionModalProps {
   isOpen: boolean;
@@ -11,8 +12,7 @@ interface StartSessionModalProps {
 export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartSessionModalProps) {
   const [sessionName, setSessionName] = useState('');
   const [workerName, setWorkerName] = useState('');
-  const [workerId, setWorkerId] = useState('');
-  const [groupName, setGroupName] = useState('');
+  const [activityPosition, setActivityPosition] = useState(BOARD_POSITIONS[0].value);
   const [formError, setFormError] = useState('');
   const [tolerance, setTolerance] = useState<number>(10);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -54,17 +54,14 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
       payloadPoses.useML = !enableManualPose;
 
       await api.startSession({
-        session_name: sessionName,
-        name: workerName,
-        id: workerId,
-        group: groupName,
+        session_name: sessionName.trim(),
+        name: workerName.trim(),
+        activity_position: activityPosition,
         neutralPoses: payloadPoses
       });
 
       setSessionName('');
       setWorkerName('');
-      setWorkerId('');
-      setGroupName('');
       onSuccess();
     } catch (err: any) {
       setFormError(err.message || 'Failed to start recording session.');
@@ -103,7 +100,7 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
               Start Recording Session
             </h2>
             <p className="text-xs text-inkMuted mt-0.5">
-              Enter subject metadata and posture evaluation mode.
+              Select the drilling board position and enter session details (10 Hz capture).
             </p>
           </div>
           <button
@@ -129,22 +126,22 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
             )}
 
             <div className="space-y-3.5 mb-5">
-              <div>
-                <label htmlFor="session-name" className="block text-xs font-semibold text-ink mb-1">
-                  Session Name
-                </label>
-                <input
-                  id="session-name"
-                  type="text"
-                  required
-                  value={sessionName}
-                  onChange={(e) => setSessionName(e.target.value)}
-                  placeholder="e.g., Session-001"
-                  className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink placeholder:text-inkMuted focus:border-ink"
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="session-name" className="block text-xs font-semibold text-ink mb-1">
+                    Session Name
+                  </label>
+                  <input
+                    id="session-name"
+                    type="text"
+                    required
+                    value={sessionName}
+                    onChange={(e) => setSessionName(e.target.value)}
+                    placeholder="e.g., Overhead_01"
+                    className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink placeholder:text-inkMuted focus:border-ink"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="worker-name" className="block text-xs font-semibold text-ink mb-1">
                     Worker Name
@@ -159,35 +156,25 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                     className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink placeholder:text-inkMuted focus:border-ink"
                   />
                 </div>
-
-                <div>
-                  <label htmlFor="worker-id" className="block text-xs font-semibold text-ink mb-1">
-                    Worker ID
-                  </label>
-                  <input
-                    id="worker-id"
-                    type="text"
-                    required
-                    value={workerId}
-                    onChange={(e) => setWorkerId(e.target.value)}
-                    placeholder="ID number"
-                    className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink placeholder:text-inkMuted focus:border-ink"
-                  />
-                </div>
               </div>
 
               <div>
-                <label htmlFor="worker-group" className="block text-xs font-semibold text-ink mb-1">
-                  Group <span className="text-inkMuted font-normal">(Optional)</span>
+                <label htmlFor="activity-position" className="block text-xs font-semibold text-ink mb-1">
+                  Drilling Board Position
                 </label>
-                <input
-                  id="worker-group"
-                  type="text"
-                  value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                  placeholder="Station or department"
-                  className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink placeholder:text-inkMuted focus:border-ink"
-                />
+                <select
+                  id="activity-position"
+                  required
+                  value={activityPosition}
+                  onChange={(e) => setActivityPosition(e.target.value)}
+                  className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink focus:border-ink"
+                >
+                  {BOARD_POSITIONS.map(pos => (
+                    <option key={pos.value} value={pos.value}>
+                      {pos.value}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 

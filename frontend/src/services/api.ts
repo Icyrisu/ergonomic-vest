@@ -3,7 +3,12 @@ const isRemoteHost = typeof window !== 'undefined' && window.location.hostname !
 const API_BASE_URL = (isRemoteHost && rawBackendUrl.includes('localhost')) ? '' : rawBackendUrl;
 
 export const api = {
-  async startSession(data: { session_name: string; name: string; id: string; group: string; neutralPoses: any }) {
+  async startSession(data: {
+    session_name: string;
+    name: string;
+    activity_position: string;
+    neutralPoses: any;
+  }) {
     const response = await fetch(`${API_BASE_URL}/api/sessions/start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -36,7 +41,7 @@ export const api = {
   },
 
   async getSessionData(sessionName: string) {
-    const response = await fetch(`${API_BASE_URL}/api/sessions/${sessionName}/data`);
+    const response = await fetch(`${API_BASE_URL}/api/sessions/${encodeURIComponent(sessionName)}/data`);
     if (!response.ok) {
       throw new Error('Failed to fetch session data');
     }

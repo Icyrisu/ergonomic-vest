@@ -1,16 +1,20 @@
 const sessionService = require('../services/sessionService');
-const logger = require('../utils/logger');
 
 const sessionController = {
     async startSession(req, res, next) {
         try {
-            const { session_name, name, id, group, neutralPoses } = req.body;
+            const { session_name, name, activity_position, neutralPoses } = req.body;
 
-            if (!session_name || !name || !id) {
-                return res.status(400).json({ error: 'Missing required fields' });
+            if (!session_name || !name || !activity_position) {
+                return res.status(400).json({ error: 'Session name, worker name, and board position are required' });
             }
 
-            const startedSessionName = await sessionService.startSession(session_name, name, id, group, neutralPoses);
+            const startedSessionName = await sessionService.startSession(
+                session_name.trim(),
+                name.trim(),
+                activity_position.trim(),
+                neutralPoses
+            );
 
             if (req.app.get('io')) {
                 req.app.get('io').emit('session_status', true);
@@ -63,8 +67,9 @@ const sessionController = {
     async exportSessionCsv(req, res, next) {
         try {
             const csv = await sessionService.formatSessionCsv(req.params.name);
-            res.setHeader('Content-Type', 'text/csv');
-            res.setHeader('Content-Disposition', `attachment; filename="${req.params.name}.csv"`);
+            const safeName = String(req.params.name).replace(/[^a-zA-Z0-9._-]/g, '_');
+            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+            res.setHeader('Content-Disposition', `attachment; filename="${safeName}.csv"`);
             res.status(200).send(csv);
         } catch (err) {
             next(err);

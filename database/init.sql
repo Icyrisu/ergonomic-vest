@@ -1,8 +1,9 @@
 CREATE TABLE IF NOT EXISTS sessions (
     session_name VARCHAR(100) PRIMARY KEY,
     worker_name VARCHAR(100) NOT NULL,
-    worker_id VARCHAR(50) NOT NULL,
+    worker_id VARCHAR(50),
     group_name VARCHAR(100),
+    activity_position VARCHAR(120),
     neutral_pose JSONB,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     ended_at TIMESTAMP
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS session_data (
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_name ON session_data(session_name);
+CREATE INDEX IF NOT EXISTS idx_session_data_name_recorded_at ON session_data(session_name, recorded_at ASC);
 
 CREATE TABLE IF NOT EXISTS settings (
     key VARCHAR(50) PRIMARY KEY,
