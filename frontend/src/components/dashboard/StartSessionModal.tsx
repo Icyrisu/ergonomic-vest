@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, ChevronDown } from 'lucide-react';
 import { api } from '../../services/api';
 import { BOARD_POSITIONS } from '../../constants/boardPositions';
 
@@ -162,19 +162,25 @@ export default function StartSessionModal({ isOpen, onClose, onSuccess }: StartS
                 <label htmlFor="activity-position" className="block text-xs font-semibold text-ink mb-1">
                   Drilling Board Position
                 </label>
-                <select
-                  id="activity-position"
-                  required
-                  value={activityPosition}
-                  onChange={(e) => setActivityPosition(e.target.value)}
-                  className="w-full min-h-[44px] md:min-h-[38px] px-3 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink focus:border-ink"
-                >
-                  {BOARD_POSITIONS.map(pos => (
-                    <option key={pos.value} value={pos.value}>
-                      {pos.value}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    id="activity-position"
+                    required
+                    value={activityPosition}
+                    onChange={(e) => setActivityPosition(e.target.value)}
+                    className="w-full min-h-[44px] md:min-h-[38px] pl-3 pr-9 py-2 bg-surface border border-[#D5D9DF] rounded-md text-sm text-ink appearance-none focus:border-ink"
+                  >
+                    {BOARD_POSITIONS.map(pos => (
+                      <option key={pos.value} value={pos.value}>
+                        {pos.value}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="w-4 h-4 text-inkMuted pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </div>
 

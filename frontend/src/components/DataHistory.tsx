@@ -10,7 +10,7 @@ import {
   ReferenceArea,
   Brush
 } from 'recharts';
-import { Download, RotateCw, AlertCircle, Search } from 'lucide-react';
+import { Download, RotateCw, AlertCircle, Search, ChevronDown } from 'lucide-react';
 import { useSessions } from '../hooks/useSessions';
 import { BOARD_POSITIONS, getShortBoardPosition } from '../constants/boardPositions';
 
@@ -278,6 +278,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
         min: count > 0 ? min.toFixed(1) : '-',
         avg: count > 0 ? (sum / count).toFixed(1) : '-',
         max: count > 0 ? max.toFixed(1) : '-',
+        range: count > 0 ? (max - min).toFixed(1) : '-',
       };
     });
   }, [chartData]);
@@ -488,7 +489,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
               />
             </div>
 
-            <div>
+            <div className="relative">
               <label htmlFor="history-position-filter" className="sr-only">
                 Filter by board position
               </label>
@@ -496,7 +497,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                 id="history-position-filter"
                 value={selectedPosition}
                 onChange={(e) => setSelectedPosition(e.target.value)}
-                className="w-full min-h-[40px] md:min-h-[34px] px-2 bg-surface border border-[#D5D9DF] rounded-md text-[11px] text-ink focus:border-ink"
+                className="w-full min-h-[40px] md:min-h-[34px] pl-2.5 pr-8 bg-surface border border-[#D5D9DF] rounded-md text-[11px] text-ink appearance-none focus:border-ink"
               >
                 <option value="">All positions</option>
                 {BOARD_POSITIONS.map(pos => (
@@ -505,6 +506,10 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                className="w-3.5 h-3.5 text-inkMuted pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
             </div>
           </div>
         </div>
@@ -561,7 +566,7 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
 
       <section
         aria-label="Session telemetry inspector"
-        className="flex-1 min-w-0 flex flex-col bg-surface lg:min-h-0"
+        className="flex-1 min-w-0 flex flex-col bg-surface lg:min-h-0 lg:overflow-y-auto"
       >
         <div className="px-4 md:px-5 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
@@ -809,28 +814,47 @@ export default function DataHistory({ onNavigateDashboard }: DataHistoryProps) {
         </div>
 
         {sensorStats.length > 0 && !loading && !activeError && (
-          <div className="border-t border-hairline bg-canvas shrink-0">
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
-              {sensorStats.map(st => (
-                <div key={st.key} className="px-3 py-2">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="w-2 h-0.5 inline-block shrink-0"
-                      style={{ backgroundColor: st.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-[11px] font-semibold text-ink truncate">
-                      {st.code} {st.label}
-                    </span>
-                  </div>
-                  <div className="mt-1 font-mono tabular-nums text-[11px] text-inkMuted flex items-center justify-between gap-1">
-                    <span>{st.min}°</span>
-                    <span className="text-ink font-semibold">{st.avg}°</span>
-                    <span>{st.max}°</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="border-t border-hairline bg-surface shrink-0 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-canvas border-b border-hairline text-[11px] font-semibold text-inkMuted">
+                  <th className="py-1.5 px-4 font-semibold">Sensor Channel</th>
+                  <th className="py-1.5 px-3 text-right font-semibold">Min Pitch</th>
+                  <th className="py-1.5 px-3 text-right font-semibold">Avg Pitch</th>
+                  <th className="py-1.5 px-3 text-right font-semibold">Max Pitch</th>
+                  <th className="py-1.5 px-4 text-right font-semibold">Range (&Delta;)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0F2F4]">
+                {sensorStats.map(st => (
+                  <tr key={st.key} className="hover:bg-canvas/50">
+                    <td className="py-1.5 px-4">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-0.5 inline-block shrink-0"
+                          style={{ backgroundColor: st.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono font-semibold text-inkMuted w-5 shrink-0">{st.code}</span>
+                        <span className="font-medium text-ink">{st.label}</span>
+                      </div>
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums text-inkMuted">
+                      {st.hasData ? `${st.min}°` : '-'}
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums font-semibold text-ink">
+                      {st.hasData ? `${st.avg}°` : '-'}
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums text-inkMuted">
+                      {st.hasData ? `${st.max}°` : '-'}
+                    </td>
+                    <td className="py-1.5 px-4 text-right font-mono tabular-nums text-inkMuted">
+                      {st.hasData ? `${st.range}°` : '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
