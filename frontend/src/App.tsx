@@ -27,14 +27,9 @@ export default function App() {
                 height={28}
                 className="w-7 h-7 object-contain shrink-0"
               />
-              <div className="flex items-baseline gap-2 min-w-0">
-                <h1 className="text-sm font-bold text-ink tracking-tight whitespace-nowrap">
-                  Ergonomic Vest
-                </h1>
-                <span className="hidden lg:inline text-xs text-inkMuted whitespace-nowrap">
-                  UMJ Biomechanics Lab
-                </span>
-              </div>
+              <h1 className="text-sm font-bold text-ink tracking-tight whitespace-nowrap">
+                Ergonomic Vest
+              </h1>
             </div>
 
             <div className="hidden sm:block h-4 w-px bg-hairline shrink-0" aria-hidden="true" />
@@ -65,48 +60,6 @@ export default function App() {
                 Session History
               </button>
             </nav>
-          </div>
-
-          <div className="flex items-center gap-4 text-xs shrink-0">
-            <span
-              className="inline-flex items-center gap-1.5 font-mono text-inkMuted"
-              title="WebSocket connection to backend"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${isSocketConnected ? 'bg-[#047857]' : 'bg-[#B91C1C]'}`}
-                aria-hidden="true"
-              />
-              <span className={isSocketConnected ? 'text-ink' : 'text-[#B91C1C] font-medium'}>
-                WS {isSocketConnected ? 'Online' : 'Offline'}
-              </span>
-            </span>
-
-            <span
-              className="hidden sm:inline-flex items-center gap-1.5 font-mono text-inkMuted"
-              title="Backend connection to MQTT broker"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  mqttStatus === 'ONLINE'
-                    ? 'bg-[#047857]'
-                    : mqttStatus === 'OFFLINE'
-                    ? 'bg-[#B91C1C]'
-                    : 'bg-[#B45309]'
-                }`}
-                aria-hidden="true"
-              />
-              <span
-                className={
-                  mqttStatus === 'ONLINE'
-                    ? 'text-ink'
-                    : mqttStatus === 'OFFLINE'
-                    ? 'text-[#B91C1C] font-medium'
-                    : 'text-[#B45309] font-medium'
-                }
-              >
-                MQTT {mqttStatus === 'ONLINE' ? 'Online' : mqttStatus === 'OFFLINE' ? 'Offline' : 'Checking'}
-              </span>
-            </span>
           </div>
         </div>
 
@@ -157,15 +110,8 @@ export default function App() {
         )}
       </main>
 
-      <footer className="h-8 bg-canvas border-t border-hairline flex items-center justify-between gap-4 px-3 md:px-5 text-[11px] text-inkMuted shrink-0">
-        <span id="status-bar-rx" className="font-mono tabular-nums truncate">
-          {!isSocketConnected
-            ? 'Telemetry link disconnected'
-            : mqttStatus === 'OFFLINE'
-            ? 'MQTT broker offline'
-            : ''}
-        </span>
-        <span className="shrink-0 truncate">
+      <footer className="h-8 bg-canvas border-t border-hairline flex items-center justify-center px-3 md:px-5 text-[11px] text-inkMuted shrink-0">
+        <span className="truncate text-center">
           University of Muhammadiyah Jakarta · 2026
         </span>
       </footer>

@@ -198,11 +198,6 @@ export default function Dashboard({ socket, mqttStatus = 'CHECKING', isSocketCon
         barEl.className = `h-full rounded-full transition-[width] duration-150 ${palette.bar}`;
       }
 
-      const rxBar = document.getElementById('status-bar-rx');
-      if (rxBar) {
-        rxBar.textContent = `RX ${data.topic} ${pitchVal.toFixed(1)}° · ${new Date().toLocaleTimeString()}`;
-      }
-
       if ((window as any).updateBoneStatus) {
         (window as any).updateBoneStatus(bonesMap[sid], statusVal);
       }
